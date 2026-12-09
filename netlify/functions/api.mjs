@@ -3,7 +3,7 @@ import { CARTEIRA } from "./_lib/carteira.mjs";
 import { salvarInscricao, enviarPush, lerInscricoes } from "./_lib/push.mjs";
 import { rodarVigia } from "./_lib/vigia-core.mjs";
 import { listarFerramentas } from "./_lib/qc.mjs";
-import { escolherFerramentas, retratoJogador } from "./_lib/fontes.mjs";
+import { chamarLivre } from "./_lib/fonte-qc.mjs";
 
 const loja = () => getStore("olho");
 const json = (d, status = 200) => new Response(JSON.stringify(d), {
@@ -57,21 +57,22 @@ export default async (req) => {
       return json(await rodarVigia({ origem: "manual" }));
     }
 
-    // Diagnóstico: mostra as ferramentas do Quantum Core e o que cada uma devolve
+    // Diagnóstico: ferramentas do Quantum Core, ids e o retrato atual
     if (rota === "diag") {
       const tools = await listarFerramentas();
-      const escolha = await escolherFerramentas();
-      const rank = Number(url.searchParams.get("jogador") || 0);
-      let teste = null;
-      if (rank) {
-        const j = CARTEIRA.find((x) => x.rank === rank);
-        teste = j ? await retratoJogador(j, escolha) : "jogador não encontrado";
-      }
+      const estado = (await loja().get("estado", { type: "json" })) || {};
       return json({
-        escolhidas: Object.fromEntries(Object.entries(escolha).map(([k, t]) => [k, t.name])),
         ferramentas: tools.map((t) => ({ nome: t.name, descricao: t.description, argumentos: t.inputSchema?.properties, obrigatorios: t.inputSchema?.required })),
-        teste,
+        ids: estado.ids || {},
+        avisos: estado.avisos || [],
       });
+    }
+
+    // Chamada livre a uma ferramenta de leitura do Quantum Core (só com senha)
+    if (rota === "qc" && req.method === "POST") {
+      const { ferramenta, args } = await req.json();
+      if (!/^[a-z_]+$/.test(ferramenta || "")) return json({ erro: "ferramenta inválida" }, 400);
+      return json(await chamarLivre(ferramenta, args || {}));
     }
 
     return json({ erro: "rota não encontrada" }, 404);

@@ -71,7 +71,7 @@ function montarArgs(tool, jogador, usarNome = false) {
 
 // ---------- normalização ----------
 
-function registros(obj, prof = 0) {
+export function registros(obj, prof = 0) {
   if (prof > 5 || obj == null) return [];
   if (Array.isArray(obj)) {
     if (obj.length && obj.every((x) => x && typeof x === "object" && !Array.isArray(x))) return obj;
@@ -90,7 +90,7 @@ function registros(obj, prof = 0) {
 
 const achar = (r, re) => Object.keys(r).find((k) => re.test(k) && r[k] != null && r[k] !== "");
 
-function valorDe(r) {
+export function valorDe(r) {
   const k = achar(r, /amount|valor|value|total|quantia/i);
   if (!k) return null;
   let v = typeof r[k] === "string" ? Number(r[k].replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")) : Number(r[k]);
@@ -98,7 +98,7 @@ function valorDe(r) {
   return Number.isFinite(v) ? v : null;
 }
 
-function dataDe(r, re = /created|date|data|time|_at$|At$|when|quando/) {
+export function dataDe(r, re = /created|date|data|time|_at$|At$|when|quando/) {
   const k = achar(r, re);
   if (!k) return null;
   const v = r[k];
@@ -106,9 +106,9 @@ function dataDe(r, re = /created|date|data|time|_at$|At$|when|quando/) {
   return isNaN(d) ? null : d.toISOString();
 }
 
-const statusDe = (r) => String(r[achar(r, /^(status|state|situacao|situação|estado)$/i)] ?? "").toLowerCase();
+export const statusDe = (r) => String(r[achar(r, /^(status|state|situacao|situação|estado)$/i)] ?? "").toLowerCase();
 const RE_PENDENTE = /pend|wait|aguard|analis|review|process|request|solicit|hold|criado|created|open/;
-const RE_FINAL_RUIM = /reject|recus|cancel|fail|falh|expir|negad|denied|refus/;
+export const RE_FINAL_RUIM = /reject|recus|cancel|fail|falh|expir|negad|denied|refus|refund|estorn/;
 const RE_OK = /approv|aprov|paid|pago|complet|success|sucesso|conclu|confirm|done|finaliz/;
 
 function doJogador(r, jogador) {
@@ -118,7 +118,7 @@ function doJogador(r, jogador) {
   return String(r[k]).toLowerCase().startsWith(jogador.id.toLowerCase());
 }
 
-function idDe(r, tipo) {
+export function idDe(r, tipo) {
   const k = achar(r, /^(id|uuid|transaction_?id|tx_?id|reference|referencia)$/i);
   return k ? String(r[k]) : `${tipo}:${dataDe(r)}:${valorDe(r)}`;
 }

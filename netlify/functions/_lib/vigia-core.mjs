@@ -1,7 +1,7 @@
 // A varredura: olha os 15 jogadores, compara com a última vez e avisa no celular
 import { getStore } from "@netlify/blobs";
 import { CARTEIRA } from "./carteira.mjs";
-import { escolherFerramentas, retratoJogador } from "./fontes.mjs";
+import { resolverIds, varrerCarteira } from "./fonte-qc.mjs";
 import { detectarEventos } from "./detectar.mjs";
 import { enviarPush } from "./push.mjs";
 
@@ -11,48 +11,41 @@ const MAX_EVENTOS = 400;
 export async function rodarVigia({ origem = "agenda" } = {}) {
   const inicio = Date.now();
   const estado = (await loja().get("estado", { type: "json" })) || { jogadores: {} };
-  let ferramentas;
+  estado.jogadores ||= {};
+
   try {
-    ferramentas = await escolherFerramentas();
+    // ids completos dos jogadores (descobre uma vez e guarda)
+    estado.ids = await resolverIds(CARTEIRA, estado.ids || {});
+
+    const { retratos, avisos, semId } = await varrerCarteira(CARTEIRA, estado.ids, estado.jogadores);
+    const eventos = [];
+    for (const j of CARTEIRA) {
+      const antes = estado.jogadores[j.id];
+      const agora = retratos[j.id];
+      // primeira leitura: só guarda (não dispara 15 avisos de uma vez)
+      if (antes && antes.versao === 2) eventos.push(...detectarEventos(j, antes, agora));
+      agora.versao = 2;
+      estado.jogadores[j.id] = agora;
+    }
+
+    estado.ferramentas = { depositos: "listar_depositos", saques: "listar_saques", fichas: "bonus_e_giros", sessao: "jogadores_online" };
+    estado.avisos = [...avisos, ...(semId.length ? [`Sem id no Quantum Core: ${semId.join(", ")}`] : [])].slice(0, 20);
+    estado.erro = null;
+    estado.varridoEm = new Date().toISOString();
+    estado.duracaoMs = Date.now() - inicio;
+    estado.origem = origem;
+    await loja().setJSON("estado", estado);
+
+    if (eventos.length) {
+      const lista = (await loja().get("eventos", { type: "json" })) || [];
+      await loja().setJSON("eventos", [...eventos.reverse(), ...lista].slice(0, MAX_EVENTOS));
+      try { await enviarPush(eventos); } catch (e) { console.error(e); }
+    }
+    return { ok: true, eventos: eventos.length, duracaoMs: estado.duracaoMs, semId: semId.length, avisos: avisos.length };
   } catch (e) {
     estado.erro = String(e.message || e);
     estado.varridoEm = new Date().toISOString();
     await loja().setJSON("estado", estado);
     return { ok: false, erro: estado.erro };
   }
-
-  const todosEventos = [];
-  const avisos = [];
-  // 5 por vez para não sobrecarregar o Quantum Core
-  for (let i = 0; i < CARTEIRA.length; i += 5) {
-    const lote = CARTEIRA.slice(i, i + 5);
-    const retratos = await Promise.all(lote.map((j) => retratoJogador(j, ferramentas).catch((e) => ({ erro: String(e.message || e) }))));
-    lote.forEach((j, k) => {
-      const novo = retratos[k];
-      if (novo.erro) { avisos.push(`${j.nome}: ${novo.erro}`); return; }
-      const { _brutos, ...limpo } = novo;
-      const antes = estado.jogadores[j.id];
-      // primeira leitura: só guarda (não dispara 15 avisos de uma vez)
-      if (antes) todosEventos.push(...detectarEventos(j, antes, limpo));
-      if (limpo.online) limpo.vistoOnlineEm = new Date().toISOString();
-      else if (antes?.vistoOnlineEm) limpo.vistoOnlineEm = antes.vistoOnlineEm;
-      estado.jogadores[j.id] = limpo;
-      avisos.push(...limpo.avisos.map((a) => `${j.nome.split(" ")[0]}: ${a}`));
-    });
-  }
-
-  estado.ferramentas = Object.fromEntries(Object.entries(ferramentas).map(([k, t]) => [k, t.name]));
-  estado.avisos = [...new Set(avisos)].slice(0, 20);
-  estado.erro = null;
-  estado.varridoEm = new Date().toISOString();
-  estado.duracaoMs = Date.now() - inicio;
-  estado.origem = origem;
-  await loja().setJSON("estado", estado);
-
-  if (todosEventos.length) {
-    const eventos = (await loja().get("eventos", { type: "json" })) || [];
-    await loja().setJSON("eventos", [...todosEventos.reverse(), ...eventos].slice(0, MAX_EVENTOS));
-    try { await enviarPush(todosEventos); } catch (e) { console.error(e); }
-  }
-  return { ok: true, eventos: todosEventos.length, duracaoMs: estado.duracaoMs };
 }
