@@ -16,6 +16,8 @@ const ha = (iso) => {
   const h = Math.round(m / 60); if (h < 24) return `há ${h}h`;
   return `há ${Math.round(h / 24)}d`;
 };
+const LIMITE_SAQUE = 5000;
+const precisaAprovacao = (p) => (p.valor ?? 0) >= LIMITE_SAQUE || !!p.motivo;
 const ehHoje = (iso) => iso && new Date(iso).toDateString() === new Date().toDateString();
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -81,6 +83,7 @@ function renderCarteira() {
   $("#k-dep").textContent = brl(lista.reduce((s, o) => s + o.x.depHoje, 0));
   $("#k-pend").textContent = lista.reduce((s, o) => s + o.x.pend.length, 0);
   $("#k-mesa").textContent = lista.filter((o) => o.x.naMesa).length;
+  renderAprovacoes(lista);
 
   const passa = (o) => filtro === "todos" || (filtro === "online" && o.x.online) || (filtro === "mesa" && o.x.naMesa) ||
     (filtro === "pendente" && o.x.pend.length) || (filtro === "reativar" && o.x.reativar);
@@ -96,6 +99,35 @@ function renderCarteira() {
   $("#lista").innerHTML = html || `<div class="vazio"><img src="/icon.svg" alt="">Ninguém neste filtro agora.</div>`;
 }
 
+// 🚨 faixa fixa com saques que precisam de aprovação (some ao tocar em "Vi")
+function renderAprovacoes(lista) {
+  const vistos = new Set(JSON.parse(localStorage.getItem("tandera-aprov-vistos") || "[]"));
+  const itens = lista.flatMap(({ j, x }) => x.pend.filter(precisaAprovacao).map((p) => ({ j, p }))).filter(({ p }) => !vistos.has(p.id));
+  const el = $("#aprovacoes");
+  el.hidden = !itens.length;
+  el.innerHTML = itens.map(({ j, p }) => `<div class="aprov-item">
+      <div><b>🚨 ${esc(j.nome.split(" ")[0])} pediu saque de ${brl(p.valor)}</b>
+      <small>Precisa de aprovação${p.motivo ? " · " + esc(p.motivo) : ""}${p.data ? " · " + ha(p.data) : ""} · #${j.rank}</small></div>
+      <button data-visto="${esc(p.id)}">Vi</button></div>`).join("");
+  el.querySelectorAll("[data-visto]").forEach((b) => (b.onclick = () => {
+    vistos.add(b.dataset.visto);
+    localStorage.setItem("tandera-aprov-vistos", JSON.stringify([...vistos].slice(-200)));
+    renderAprovacoes(lista);
+  }));
+}
+
+// 💬 WhatsApp com mensagem pronta
+const MSG_PADRAO = "{saudacao}, {nome}! Tudo bem? 😊 Aqui é da Jogou Ganhou. Passando pra saber como você está e lembrar que estou por aqui pra qualquer coisa!";
+function linkWhats(j) {
+  const h = new Date().getHours();
+  const saudacao = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+  const msg = (localStorage.getItem("tandera-msg") || MSG_PADRAO)
+    .replaceAll("{saudacao}", saudacao).replaceAll("{nome}", j.nome.split(" ")[0]);
+  let tel = String(j.telefone || "").replace(/\D/g, "");
+  if (tel && tel.length <= 11) tel = "55" + tel;
+  return `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`;
+}
+
 function card({ j, x }) {
   const v = x.v;
   let estado;
@@ -106,7 +138,9 @@ function card({ j, x }) {
   const tags = [];
   if (x.online && v?.jogoAtual) tags.push(`<span class="tag ${x.naMesa ? "mesa" : "jogo"}">🎰 ${x.naMesa ? "NA MESA · " : ""}${esc(v.jogoAtual)}</span>`);
   tags.push(`<span class="tag hora">📲 Mandar às ${j.mandar}</span>`);
-  for (const p of x.pend) tags.push(`<span class="tag pend">⏳ Saque pendente ${brl(p.valor)}${p.data ? " · " + ha(p.data) : ""}</span>`);
+  for (const p of x.pend) tags.push(precisaAprovacao(p)
+    ? `<span class="tag aprov">🚨 Saque ${brl(p.valor)} · precisa de aprovação${p.data ? " · " + ha(p.data) : ""}</span>`
+    : `<span class="tag pend">⏳ Saque pendente ${brl(p.valor)}${p.data ? " · " + ha(p.data) : ""}</span>`);
   if (x.fichas[0]) tags.push(`<span class="tag ouro">🟡 ${esc(x.fichas[0].nome)}${x.fichas[0].valor ? " " + brl(x.fichas[0].valor) : ""}${x.fichas[0].data ? " · " + diaHora(x.fichas[0].data) : ""}</span>`);
   if (x.reativar) tags.push(`<span class="tag reat">🔁 Reativar · +72h sem depósito</span>`);
   if (j.nota) tags.push(`<span class="tag nota">ℹ️ ${esc(j.nota)}</span>`);
@@ -122,10 +156,11 @@ function card({ j, x }) {
       <div class="cel"><span>Último saque</span><b>${x.ultSaq ? brl(x.ultSaq.valor) : "—"}</b>${x.ultSaq?.data ? `<em>${diaHora(x.ultSaq.data)}</em>` : ""}</div>
     </div>
     <div class="tags">${tags.join("")}</div>
+    <div class="acoes"><a class="zap" href="${linkWhats(j)}" target="_blank" rel="noopener">💬 WhatsApp${j.telefone ? "" : " · escolher contato"}</a></div>
   </article>`;
 }
 
-const ICONE = { mesa: "🎰", online: "🟢", deposito: "💰", pendente: "⏳", saque: "💸", fichas: "🟡" };
+const ICONE = { aprovacao: "🚨", saldo: "🪫", reativar: "🔁", lembrete: "📲", resumo: "📊", mesa: "🎰", online: "🟢", deposito: "💰", pendente: "⏳", saque: "💸", fichas: "🟡" };
 function renderLinha() {
   const ev = dados.eventos || [];
   if (!ev.length) {
@@ -187,6 +222,7 @@ function abrirAba(nome) {
   $$(".abas button").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === nome));
   $$(".aba").forEach((a) => (a.hidden = a.id !== `aba-${nome}`));
   if (nome === "linha") marcarLinhaVista();
+  if (nome === "ajustes") abrirEditor();
 }
 $$(".abas button").forEach((b) => (b.onclick = () => abrirAba(b.dataset.aba)));
 $$(".filtros button").forEach((b) => (b.onclick = () => {
@@ -281,3 +317,39 @@ async function iniciarApp() {
   mostrarLogin();
 })();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && senha) carregar(); });
+
+// ---------- mensagem do WhatsApp ----------
+$("#msg-whats").value = localStorage.getItem("tandera-msg") || MSG_PADRAO;
+$("#btn-msg").onclick = () => { localStorage.setItem("tandera-msg", $("#msg-whats").value.trim() || MSG_PADRAO); toast("Mensagem salva"); renderCarteira(); };
+
+// ---------- editor da carteira ----------
+let rascunho = [];
+async function abrirEditor() {
+  try { rascunho = await api("carteira"); renderEditor(); } catch (e) { toast(e.message); }
+}
+function renderEditor() {
+  $("#cart-qtd").textContent = rascunho.length;
+  $("#editor").innerHTML = rascunho.map((j, i) => `<div class="ed-linha" data-i="${i}">
+    <div class="ed-nome"><b>${i + 1}. ${esc(j.nome)}</b><small>${j.uuid.slice(0, 8)}</small></div>
+    <select data-k="periodo">${[["manha", "Manhã"], ["tarde", "Tarde"], ["noite", "Noite"]].map(([v, t]) => `<option value="${v}" ${j.periodo === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+    <select data-k="mandar">${Array.from({ length: 24 }, (_, h) => `${h}h`).map((h) => `<option ${j.mandar === h ? "selected" : ""}>${h}</option>`).join("")}</select>
+    <input data-k="telefone" inputmode="tel" placeholder="Telefone (DDD)" value="${esc(j.telefone || "")}">
+    <input data-k="nota" placeholder="Observação" value="${esc(j.nota || "")}">
+    <button data-rm="${i}" title="Tirar da carteira">✕</button>
+  </div>`).join("");
+  $$("#editor [data-k]").forEach((el) => (el.oninput = () => { rascunho[+el.closest(".ed-linha").dataset.i][el.dataset.k] = el.value; }));
+  $$("#editor [data-rm]").forEach((b) => (b.onclick = () => { rascunho.splice(+b.dataset.rm, 1); renderEditor(); }));
+}
+$("#btn-add").onclick = async () => {
+  const id = $("#novo-id").value.trim();
+  if (rascunho.some((j) => j.uuid === id.toLowerCase())) return toast("Esse jogador já está na carteira");
+  try {
+    const p = await api(`jogador?id=${encodeURIComponent(id)}`);
+    rascunho.push({ ...p, periodo: "tarde", mandar: "14h" });
+    $("#novo-id").value = ""; renderEditor(); toast(`${p.nome} adicionado. Toque em Salvar carteira.`);
+  } catch (e) { toast(e.message); }
+};
+$("#btn-salvar-cart").onclick = async () => {
+  try { await api("carteira", { method: "PUT", body: JSON.stringify(rascunho) }); toast("Carteira salva ✅"); await carregar(); abrirEditor(); }
+  catch (e) { toast(e.message); }
+};

@@ -1,5 +1,5 @@
 import { getStore } from "@netlify/blobs";
-import { CARTEIRA } from "./_lib/carteira.mjs";
+import { lerCarteira, salvarCarteira } from "./_lib/carteira.mjs";
 import { salvarInscricao, enviarPush, lerInscricoes } from "./_lib/push.mjs";
 import { rodarVigia } from "./_lib/vigia-core.mjs";
 import { listarFerramentas } from "./_lib/qc.mjs";
@@ -31,7 +31,7 @@ export default async (req) => {
       const eventos = (await loja().get("eventos", { type: "json" })) || [];
       const inscricoes = (await lerInscricoes()).length;
       return json({
-        carteira: CARTEIRA.map((j) => ({ ...j, ao_vivo: estado.jogadores?.[j.id] || null })),
+        carteira: (await lerCarteira()).map((j) => ({ ...j, ao_vivo: estado.jogadores?.[j.id] || null })),
         eventos: eventos.slice(0, 200),
         varridoEm: estado.varridoEm || null,
         erro: estado.erro || null,
@@ -65,6 +65,29 @@ export default async (req) => {
         ferramentas: tools.map((t) => ({ nome: t.name, descricao: t.description, argumentos: t.inputSchema?.properties, obrigatorios: t.inputSchema?.required })),
         ids: estado.ids || {},
         avisos: estado.avisos || [],
+      });
+    }
+
+    // Carteira editável
+    if (rota === "carteira" && req.method === "GET") return json(await lerCarteira());
+    if (rota === "carteira" && req.method === "PUT") {
+      const lista = await req.json();
+      if (!Array.isArray(lista) || !lista.length || lista.length > 50) return json({ erro: "lista inválida" }, 400);
+      return json({ ok: true, carteira: await salvarCarteira(lista) });
+    }
+    // Busca um jogador pelo id completo (para adicionar na carteira)
+    if (rota === "jogador" && req.method === "GET") {
+      const id = (url.searchParams.get("id") || "").trim().toLowerCase();
+      if (!/^[0-9a-f-]{36}$/.test(id)) return json({ erro: "Cole o id completo do jogador (36 caracteres, do painel Quantum)" }, 400);
+      const p = (await chamarLivre("perfil_jogador", { jogadorId: id }))?.dados;
+      if (!p?.id) return json({ erro: "Jogador não encontrado na Jogou Ganhou" }, 404);
+      return json({
+        uuid: p.id, nome: p.name,
+        base: {
+          depositado: p.deposits?.total || 0, depositos: p.deposits?.count || 0,
+          sacado: p.withdrawals?.total || 0, saques: p.withdrawals?.count || 0,
+          ultimoDeposito: p.deposits?.lastAt || null,
+        },
       });
     }
 

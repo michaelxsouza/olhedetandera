@@ -1,5 +1,5 @@
 // Service worker do Olho de Tandera: recebe os pushes e mostra na tela do celular
-const CACHE = "tandera-v2";
+const CACHE = "tandera-v3";
 const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/icon.svg", "/icon-192.png", "/badge.png"];
 
 self.addEventListener("install", (e) => {
@@ -32,6 +32,9 @@ const VIBRA = {
   fichas: [80, 40, 80, 40, 80, 40, 80],
   online: [100],
   mesa: [300, 100, 300, 100, 300],
+  aprovacao: [600, 150, 600, 150, 600],
+  saldo: [200, 100, 200],
+  lembrete: [80, 60, 80],
 };
 
 self.addEventListener("push", (e) => {
@@ -44,7 +47,7 @@ self.addEventListener("push", (e) => {
       badge: "/badge.png",
       tag: d.tag,
       renotify: true,
-      requireInteraction: d.tipo === "pendente",
+      requireInteraction: d.tipo === "aprovacao",
       vibrate: VIBRA[d.tipo] || [150],
       data: { url: "/?aba=linha" },
     })

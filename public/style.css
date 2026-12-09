@@ -124,3 +124,20 @@ h1 span { color: var(--vermelho); }
 .tag.jogo { background: #102a18; color: var(--verde); }
 .ev.mesa .ic { background: #3a3000; }
 @keyframes brilho { to { box-shadow: 0 0 12px #f5c542aa; } }
+
+.aprovacoes { position: sticky; top: calc(63px + env(safe-area-inset-top)); z-index: 6; margin: 12px 16px 0; display: grid; gap: 6px; }
+.aprov-item { display: flex; gap: 10px; align-items: center; background: #4a0909; border: 1px solid var(--vermelho2); border-radius: 12px; padding: 10px 12px; box-shadow: 0 0 18px #ff3b3055; animation: alerta 1.2s infinite alternate; }
+.aprov-item div { flex: 1; } .aprov-item b { display: block; } .aprov-item small { color: #ffb3b3; font-size: 12px; }
+.aprov-item button { background: var(--vermelho2); border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; }
+@keyframes alerta { to { box-shadow: 0 0 28px #ff3b3099; } }
+.tag.aprov { background: var(--vermelho2); color: #fff; font-weight: 700; }
+.acoes { margin-top: 10px; }
+.zap { display: inline-flex; align-items: center; gap: 6px; background: #128c4a; color: #fff; text-decoration: none; font-weight: 600; font-size: 13px; padding: 7px 12px; border-radius: 10px; }
+.ev.aprovacao .ic { background: #4a0909; } .ev.saldo .ic, .ev.reativar .ic { background: #3a0b0b; } .ev.lembrete .ic, .ev.resumo .ic { background: #0d2238; }
+#msg-whats, .add input, .ed-linha input, .ed-linha select { width: 100%; background: var(--painel2); border: 1px solid var(--linha); color: var(--texto); border-radius: 10px; padding: 9px; font: inherit; font-size: 14px; }
+.ed-linha { display: grid; grid-template-columns: 1fr 90px 70px; gap: 6px; padding: 10px 0; border-top: 1px solid var(--linha); align-items: center; }
+.ed-nome { grid-column: 1 / 3; min-width: 0; } .ed-nome b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; } .ed-nome small { color: var(--fraco); font-size: 11px; }
+.ed-linha button { grid-column: 3; grid-row: 1; background: transparent; border: 1px solid var(--linha); border-radius: 8px; padding: 6px; color: var(--fraco); }
+.ed-linha select[data-k="periodo"] { grid-column: 1; } .ed-linha select[data-k="mandar"] { grid-column: 2 / 4; }
+.ed-linha input[data-k="telefone"] { grid-column: 1 / 2; } .ed-linha input[data-k="nota"] { grid-column: 2 / 4; }
+.add { display: flex; gap: 8px; margin-top: 10px; } .add button { background: var(--painel2); border: 1px solid var(--linha); border-radius: 10px; padding: 0 14px; font-weight: 600; }

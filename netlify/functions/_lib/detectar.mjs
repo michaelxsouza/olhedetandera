@@ -4,6 +4,12 @@ import { primeiroNome } from "./carteira.mjs";
 export const brl = (v) =>
   v == null ? "" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+const LIMITE_SAQUE = () => Number(process.env.LIMITE_SAQUE || 5000);
+const LIMITE_SALDO = () => Number(process.env.SALDO_MINIMO_AVISO || 20);
+export const precisaAprovacao = (p) => (p.valor ?? 0) >= LIMITE_SAQUE() || !!p.motivo;
+export const ultimoDeposito = (j, v) => v?.depositos?.[0]?.data || j.base?.ultimoDeposito || null;
+export const dataCurta = (iso) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
 export function detectarEventos(jogador, antes, agora) {
   const ev = [];
   if (!antes || !agora) return ev;
@@ -23,7 +29,21 @@ export function detectarEventos(jogador, antes, agora) {
     ev.push({ ...base, tipo: "deposito", valor: d.valor, titulo: `💰 ${nome} depositou ${brl(d.valor)}`, texto: `#${jogador.rank} ${jogador.nome}` });
   }
   for (const p of novos(antes.pendentes, agora.pendentes)) {
-    ev.push({ ...base, tipo: "pendente", valor: p.valor, titulo: `⏳ ${nome} pediu saque de ${brl(p.valor)}`, texto: `Saque pendente · #${jogador.rank} ${jogador.nome}` });
+    if (precisaAprovacao(p)) {
+      ev.push({ ...base, tipo: "aprovacao", valor: p.valor, titulo: `🚨 ${nome} pediu saque de ${brl(p.valor)}`, texto: `Precisa de aprovação${p.motivo ? " · " + p.motivo : ""} · #${jogador.rank} ${jogador.nome}` });
+    } else {
+      ev.push({ ...base, tipo: "pendente", valor: p.valor, titulo: `⏳ ${nome} pediu saque de ${brl(p.valor)}`, texto: `Saque pendente · #${jogador.rank} ${jogador.nome}` });
+    }
+  }
+  // perdeu o saldo todo enquanto jogava
+  if (antes.online && agora.online && (antes.saldo ?? 0) >= LIMITE_SALDO() && agora.saldo != null && agora.saldo < 1) {
+    ev.push({ ...base, tipo: "saldo", valor: antes.saldo, titulo: `🪫 ${nome} zerou o saldo`, texto: `Tinha ${brl(antes.saldo)} · hora de oferecer bônus ou recarga · #${jogador.rank}` });
+  }
+  // completou 72h sem depositar
+  const ult = ultimoDeposito(jogador, agora);
+  agora.reativarDe = ult && Date.now() - new Date(ult) > 72 * 3600e3 ? ult : null;
+  if (antes.reativarDe !== undefined && agora.reativarDe && agora.reativarDe !== antes.reativarDe) {
+    ev.push({ ...base, tipo: "reativar", titulo: `🔁 ${nome} está há 72h sem depositar`, texto: `Último depósito ${dataCurta(ult)} · chamar às ${jogador.mandar} · #${jogador.rank}` });
   }
   for (const s of novos(antes.saques, agora.saques)) {
     ev.push({ ...base, tipo: "saque", valor: s.valor, titulo: `💸 ${nome} sacou ${brl(s.valor)}`, texto: `#${jogador.rank} ${jogador.nome}` });

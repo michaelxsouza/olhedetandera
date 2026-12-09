@@ -1,3 +1,5 @@
+import { getStore } from "@netlify/blobs";
+
 // Carteira da atendente — os 15 jogadores que mais depositaram na JogouGanhou
 // Fonte: CARTEIRA_DOS_15_JOGADORES.pdf (Quantum, 09/12/2026 14:20)
 // periodo: manha | tarde | noite · mandar: horário sugerido de contato
@@ -51,3 +53,31 @@ const UUIDS = [
 for (const j of CARTEIRA) j.uuid = UUIDS.find((u) => u.startsWith(j.id));
 
 export const primeiroNome = (nome) => nome.split(" ")[0];
+
+// ---------- carteira editável (guardada no Netlify Blobs) ----------
+// A lista acima é a carteira inicial (PDF de 09/12). Depois de salvar pelo painel,
+// vale a que está guardada.
+const loja = () => getStore({ name: "olho", consistency: "strong" });
+
+export async function lerCarteira() {
+  const salva = await loja().get("carteira", { type: "json" }).catch(() => null);
+  return Array.isArray(salva) && salva.length ? salva : CARTEIRA;
+}
+
+export async function salvarCarteira(lista) {
+  const limpa = lista
+    .filter((j) => /^[0-9a-f-]{36}$/i.test(j.uuid || ""))
+    .map((j, i) => ({
+      rank: i + 1,
+      uuid: j.uuid.toLowerCase(),
+      id: j.uuid.slice(0, 8).toLowerCase(),
+      nome: String(j.nome || "").trim().slice(0, 80) || "Sem nome",
+      periodo: ["manha", "tarde", "noite"].includes(j.periodo) ? j.periodo : "tarde",
+      mandar: /^\d{1,2}h$/.test(j.mandar || "") ? j.mandar : "14h",
+      telefone: String(j.telefone || "").replace(/\D/g, "").slice(0, 13) || null,
+      nota: String(j.nota || "").slice(0, 200) || null,
+      base: j.base || { depositado: 0, depositos: 0, sacado: 0, saques: 0, ultimoDeposito: null },
+    }));
+  await loja().setJSON("carteira", limpa);
+  return limpa;
+}

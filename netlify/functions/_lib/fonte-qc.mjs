@@ -65,7 +65,7 @@ export async function varrerCarteira(carteira, anteriores = {}) {
     for (const r of (saqs || []).filter((r) => (r.jogadorId || r.jogador?.id) === j.uuid)) {
       const st = String(r.situacao || r.status || "").toLowerCase();
       if (RUIM.test(st)) continue;
-      const item = { id: String(r.id), valor: r.valor ?? r.valorPago, data: r.pagoEm || r.criadoEm || r.pedidoEm, status: st };
+      const item = { id: String(r.id), valor: r.valor ?? r.valorPago, data: r.pagoEm || r.pedidoEm || r.criadoEm, status: st, motivo: r.motivoDaRetencao || null };
       if (st === "paid") pagos.push(item); else pend.push(item);
     }
 

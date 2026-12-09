@@ -42,6 +42,7 @@
     </header>
 
     <div id="banner" class="banner" hidden></div>
+    <div id="aprovacoes" class="aprovacoes" hidden></div>
 
     <section class="resumo">
       <div class="kpi"><b id="k-online">0</b><span>online agora</span></div>
@@ -79,8 +80,13 @@
         <label class="chave"><input type="checkbox" data-pref="mesa" checked> 🎰 Entrou na Crystal Roulette</label>
         <label class="chave"><input type="checkbox" data-pref="deposito" checked> 💰 Depositou</label>
         <label class="chave"><input type="checkbox" data-pref="pendente" checked> ⏳ Pediu saque (pendente)</label>
+        <label class="chave"><input type="checkbox" data-pref="aprovacao" checked> 🚨 Saque que precisa de aprovação</label>
         <label class="chave"><input type="checkbox" data-pref="saque" checked> 💸 Sacou</label>
-        <label class="chave"><input type="checkbox" data-pref="fichas" checked> 🟡 Usou fichas douradas</label>
+        <label class="chave"><input type="checkbox" data-pref="fichas" checked> 🟡 Usou fichas douradas / bônus</label>
+        <label class="chave"><input type="checkbox" data-pref="saldo" checked> 🪫 Zerou o saldo jogando</label>
+        <label class="chave"><input type="checkbox" data-pref="reativar" checked> 🔁 Completou 72h sem depositar</label>
+        <label class="chave"><input type="checkbox" data-pref="lembrete" checked> 📲 Lembrete da hora de chamar</label>
+        <label class="chave"><input type="checkbox" data-pref="resumo" checked> 📊 Resumo do dia às 23h</label>
         <div class="botoes">
           <button id="btn-ativar" class="primario">Ativar neste aparelho</button>
           <button id="btn-teste">Mandar teste</button>
@@ -89,6 +95,22 @@
           <summary>Usa iPhone?</summary>
           <p>No Safari, toque em <b>Compartilhar → Adicionar à Tela de Início</b>, abra o Tandera pelo ícone e só então toque em “Ativar neste aparelho”. No Android funciona direto no Chrome.</p>
         </details>
+      </div>
+      <div class="cartao">
+        <h3>Mensagem do WhatsApp</h3>
+        <p class="sub">Use {saudacao} e {nome}. Vale para o botão 💬 de todos os cards.</p>
+        <textarea id="msg-whats" rows="4"></textarea>
+        <div class="botoes"><button id="btn-msg" class="primario">Salvar mensagem</button></div>
+      </div>
+      <div class="cartao">
+        <h3>Carteira (<span id="cart-qtd">0</span> jogadores)</h3>
+        <p class="sub">Edite período, horário de chamar e telefone. Para adicionar, cole o id completo do jogador (do painel Quantum).</p>
+        <div id="editor"></div>
+        <div class="add">
+          <input id="novo-id" placeholder="Id completo do jogador (36 caracteres)">
+          <button id="btn-add">Adicionar</button>
+        </div>
+        <div class="botoes"><button id="btn-salvar-cart" class="primario">Salvar carteira</button></div>
       </div>
       <div class="cartao">
         <h3>Vigia</h3>
