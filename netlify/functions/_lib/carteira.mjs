@@ -1,0 +1,33 @@
+// Carteira da atendente — os 15 jogadores que mais depositaram na JogouGanhou
+// Fonte: CARTEIRA_DOS_15_JOGADORES.pdf (Quantum, 09/12/2026 14:20)
+// periodo: manha | tarde | noite · mandar: horário sugerido de contato
+
+export const CARTEIRA = [
+  { rank: 1,  id: "3dc7ced8", nome: "Jocivaldo Miranda de Oliveira",                periodo: "tarde", mandar: "13h", base: { depositado: 25980, depositos: 20, sacado: 22195.5, saques: 8,  ggr: 4982.5 } },
+  { rank: 2,  id: "2bcba115", nome: "Richard Lucas Silva Alves",                    periodo: "tarde", mandar: "14h", base: { depositado: 21400, depositos: 8,  sacado: 22834,   saques: 8,  ggr: 4266 } },
+  { rank: 3,  id: "461d6a21", nome: "Jose Henrique de Paulo",                       periodo: "tarde", mandar: "14h", base: { depositado: 16300, depositos: 6,  sacado: 5000,    saques: 1,  ggr: 15200 } },
+  { rank: 4,  id: "5604309f", nome: "Pablo Dall Agnol",                             periodo: "tarde", mandar: "12h", base: { depositado: 15200, depositos: 7,  sacado: 21000,   saques: 6,  ggr: -3700 } },
+  { rank: 5,  id: "c9ba1c1c", nome: "Neilton Viana de Oliveira",                    periodo: "tarde", mandar: "15h", base: { depositado: 14980, depositos: 21, sacado: 7239,    saques: 10, ggr: 9036.81 } },
+  { rank: 6,  id: "54175c32", nome: "Willian Antonio Canedo Filho",                 periodo: "noite", mandar: "21h", base: { depositado: 14210, depositos: 15, sacado: 16500,   saques: 8,  ggr: -2215.2 } },
+  { rank: 7,  id: "4eaa744d", nome: "Blendon Pablo Feriani Teófilo Fignana",        periodo: "manha", mandar: "10h", base: { depositado: 14000, depositos: 2,  sacado: 4000,    saques: 1,  ggr: 16000 } },
+  { rank: 8,  id: "fdec89f7", nome: "Adalberto Martins",                            periodo: "tarde", mandar: "12h", base: { depositado: 13500, depositos: 3,  sacado: 8813,    saques: 5,  ggr: 6287 } },
+  { rank: 9,  id: "b946c561", nome: "Carine Porto Ellwanger",                       periodo: "noite", mandar: "18h", base: { depositado: 12800, depositos: 5,  sacado: 5000,    saques: 1,  ggr: 12900 } },
+  { rank: 10, id: "2ee05429", nome: "Nelson Oliveira Miranda",                      periodo: "noite", mandar: "19h", base: { depositado: 12501, depositos: 6,  sacado: 5000,    saques: 1,  ggr: 7501 } },
+  { rank: 11, id: "7a01dcc1", nome: "Marilia Valente Carvalho",                     periodo: "manha", mandar: "8h",  base: { depositado: 11682, depositos: 7,  sacado: 6516,    saques: 3,  ggr: 2146 } },
+  { rank: 12, id: "036551c7", nome: "Kliceide Adamyk",                              periodo: "tarde", mandar: "12h", base: { depositado: 11037, depositos: 76, sacado: 13010,   saques: 10, ggr: -1973.27 } },
+  { rank: 13, id: "f7d767ff", nome: "David Guilherme Silva Mendes",                 periodo: "manha", mandar: "11h", base: { depositado: 10150, depositos: 44, sacado: 6392.15, saques: 11, ggr: 4281.5 } },
+  { rank: 14, id: "acc81647", nome: "Diogo Costa",                                  periodo: "tarde", mandar: "15h", base: { depositado: 10000, depositos: 1,  sacado: 10000,   saques: 2,  ggr: -7580 }, nota: "Pode ser o Diogo dono da plataforma — confirmar antes de chamar" },
+  { rank: 15, id: "af7d289c", nome: "Vinicius Almeida de Oliveira Verdile Pereira", periodo: "tarde", mandar: "14h", base: { depositado: 10000, depositos: 1,  sacado: 9900,    saques: 2,  ggr: 99.77 } },
+];
+
+// Último depósito segundo o PDF (usado até chegar o dado ao vivo)
+const ULT_DEP_PDF = {
+  1: "2026-12-07T12:00:00-03:00", 2: "2026-12-07T17:41:00-03:00", 3: "2026-12-09T08:20:00-03:00",
+  4: "2026-12-08T12:41:00-03:00", 5: "2026-12-09T13:35:00-03:00", 6: "2026-12-08T21:15:00-03:00",
+  7: "2026-12-07T10:54:00-03:00", 8: "2026-12-08T12:41:00-03:00", 9: "2026-12-01T22:40:00-03:00",
+  10: "2026-12-07T15:33:00-03:00", 11: "2026-12-09T08:32:00-03:00", 12: "2026-12-08T15:23:00-03:00",
+  13: "2026-12-09T11:35:00-03:00", 14: "2026-12-02T15:42:00-03:00", 15: "2026-12-04T14:20:00-03:00",
+};
+for (const j of CARTEIRA) j.base.ultimoDeposito = new Date(ULT_DEP_PDF[j.rank]).toISOString();
+
+export const primeiroNome = (nome) => nome.split(" ")[0];

@@ -1,0 +1,16 @@
+{
+  "name": "olho-de-tandera",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vigia em tempo real da carteira de jogadores da Jogou Ganhou",
+  "scripts": {
+    "vapid": "node scripts/gerar-vapid.mjs",
+    "dev": "netlify dev",
+    "deploy": "netlify deploy --prod"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0",
+    "web-push": "^3.6.7"
+  }
+}
