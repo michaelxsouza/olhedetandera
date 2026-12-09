@@ -98,13 +98,13 @@ function renderCarteira() {
 function card({ j, x }) {
   const v = x.v;
   let estado;
-  if (x.online) estado = `<span class="ponto"></span>online`;
+  if (x.online) estado = `<span class="ponto"></span>online${v.saldo != null ? "<br><small>saldo " + brl(v.saldo) + "</small>" : ""}`;
   else if (v?.vistoEm) estado = `<span class="ponto"></span>visto ${ha(v.vistoEm)}`;
   else estado = `<span class="ponto"></span>${v ? "offline" : "aguardando"}`;
 
   const tags = [`<span class="tag hora">📲 Mandar às ${j.mandar}</span>`];
   for (const p of x.pend) tags.push(`<span class="tag pend">⏳ Saque pendente ${brl(p.valor)}${p.data ? " · " + ha(p.data) : ""}</span>`);
-  if (x.fichas[0]) tags.push(`<span class="tag ouro">🟡 Fichas douradas ${diaHora(x.fichas[0].data || new Date().toISOString())}</span>`);
+  if (x.fichas[0]) tags.push(`<span class="tag ouro">🟡 ${esc(x.fichas[0].nome)}${x.fichas[0].valor ? " " + brl(x.fichas[0].valor) : ""}${x.fichas[0].data ? " · " + diaHora(x.fichas[0].data) : ""}</span>`);
   if (x.reativar) tags.push(`<span class="tag reat">🔁 Reativar · +72h sem depósito</span>`);
   if (j.nota) tags.push(`<span class="tag nota">ℹ️ ${esc(j.nota)}</span>`);
 

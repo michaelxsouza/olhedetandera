@@ -5,7 +5,7 @@ import { rodarVigia } from "./_lib/vigia-core.mjs";
 import { listarFerramentas } from "./_lib/qc.mjs";
 import { chamarLivre } from "./_lib/fonte-qc.mjs";
 
-const loja = () => getStore("olho");
+const loja = () => getStore({ name: "olho", consistency: "strong" });
 const json = (d, status = 200) => new Response(JSON.stringify(d), {
   status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
 });

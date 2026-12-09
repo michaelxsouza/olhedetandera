@@ -30,4 +30,24 @@ const ULT_DEP_PDF = {
 };
 for (const j of CARTEIRA) j.base.ultimoDeposito = new Date(ULT_DEP_PDF[j.rank]).toISOString();
 
+// Id completo de cada jogador no Quantum Core
+const UUIDS = [
+  "3dc7ced8-06df-4777-8f7e-a4a920fe4a36",
+  "2bcba115-1b07-422f-80e5-07babbdd8b0d",
+  "461d6a21-9382-4d5c-b317-ac7e735b4453",
+  "5604309f-2c63-4910-8504-ea5727370716",
+  "c9ba1c1c-653e-4c7f-9ffe-9ecb4c957fab",
+  "54175c32-2e1c-450f-98f2-4809d0333bdb",
+  "4eaa744d-8099-4196-8859-f339b56ad473",
+  "fdec89f7-ab73-4802-b154-d933048e0a22",
+  "b946c561-1c17-4e37-ab51-63aef49ac2c3",
+  "2ee05429-125b-4108-822b-a96499663d9d",
+  "7a01dcc1-f974-4834-a409-09fac42f047a",
+  "036551c7-8594-4842-91ea-f10a326b4f9e",
+  "f7d767ff-6920-4833-a9dc-c3a634e7ee06",
+  "acc81647-fbab-4efa-8934-f4d66a993164",
+  "af7d289c-5438-4c71-92a1-d9ddfe4cebf4",
+];
+for (const j of CARTEIRA) j.uuid = UUIDS.find((u) => u.startsWith(j.id));
+
 export const primeiroNome = (nome) => nome.split(" ")[0];

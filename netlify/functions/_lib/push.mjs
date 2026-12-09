@@ -1,7 +1,7 @@
 import webpush from "web-push";
 import { getStore } from "@netlify/blobs";
 
-const loja = () => getStore("olho");
+const loja = () => getStore({ name: "olho", consistency: "strong" });
 
 function configurar() {
   const pub = process.env.VAPID_PUBLIC, priv = process.env.VAPID_PRIVATE;

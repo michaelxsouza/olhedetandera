@@ -23,8 +23,8 @@ export function detectarEventos(jogador, antes, agora) {
   for (const s of novos(antes.saques, agora.saques)) {
     ev.push({ ...base, tipo: "saque", valor: s.valor, titulo: `💸 ${nome} sacou ${brl(s.valor)}`, texto: `#${jogador.rank} ${jogador.nome}` });
   }
-  for (const f of novos(antes.fichas, agora.fichas)) {
-    ev.push({ ...base, tipo: "fichas", valor: f.valor, titulo: `🟡 ${nome} usou as fichas douradas`, texto: `${f.nome}${f.valor ? " · " + brl(f.valor) : ""} · #${jogador.rank}` });
+  for (const f of antes.fichasConhecidas ? novos(antes.fichas, agora.fichas) : []) {
+    ev.push({ ...base, tipo: "fichas", valor: f.valor, titulo: `🟡 ${nome} pegou ${f.nome}${f.valor ? " de " + brl(f.valor) : ""}`, texto: `Bônus/fichas · #${jogador.rank} ${jogador.nome}` });
   }
   return ev;
 }
