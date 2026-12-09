@@ -14,6 +14,11 @@ export function detectarEventos(jogador, antes, agora) {
   if (!antes.online && agora.online) {
     ev.push({ ...base, tipo: "online", titulo: `🟢 ${nome} está online`, texto: `#${jogador.rank} ${jogador.nome} entrou na Jogou Ganhou` });
   }
+  // mesa das Fichas Douradas (padrão: Crystal Roulette)
+  const mesa = new RegExp(process.env.MESA_ALVO || "crystal roulette", "i");
+  if (mesa.test(agora.jogoAtual || "") && !mesa.test(antes.jogoAtual || "")) {
+    ev.push({ ...base, tipo: "mesa", titulo: `🎰 ${nome} entrou na ${agora.jogoAtual}`, texto: `Mesa das Fichas Douradas · #${jogador.rank} ${jogador.nome}` });
+  }
   for (const d of novos(antes.depositos, agora.depositos)) {
     ev.push({ ...base, tipo: "deposito", valor: d.valor, titulo: `💰 ${nome} depositou ${brl(d.valor)}`, texto: `#${jogador.rank} ${jogador.nome}` });
   }

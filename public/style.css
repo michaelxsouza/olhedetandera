@@ -118,3 +118,9 @@ h1 span { color: var(--vermelho); }
 @keyframes pulso { 0% { box-shadow: 0 0 0 0 #2fd46baa; } 70% { box-shadow: 0 0 0 8px #2fd46b00; } 100% { box-shadow: 0 0 0 0 #2fd46b00; } }
 @keyframes girar { 50% { transform: scale(1.12) rotate(-8deg); filter: drop-shadow(0 0 18px #e0201f); } }
 @keyframes pisca { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+
+.card.mesa { border-color: var(--ouro); box-shadow: 0 0 0 1px #f5c54255, 0 0 28px #f5c54233; }
+.tag.mesa { background: var(--ouro); color: #1a1400; font-weight: 700; animation: brilho 1.4s infinite alternate; }
+.tag.jogo { background: #102a18; color: var(--verde); }
+.ev.mesa .ic { background: #3a3000; }
+@keyframes brilho { to { box-shadow: 0 0 12px #f5c542aa; } }

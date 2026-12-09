@@ -64,7 +64,8 @@ function jogadorVivo(j) {
   const fichasHoje = (v?.fichas || []).filter((f) => ehHoje(f.data));
   const reativar = ultDep?.data ? Date.now() - new Date(ultDep.data) > 72 * 3600e3 : false;
   const depHoje = (v?.depositos || []).filter((d) => ehHoje(d.data)).reduce((s, d) => s + (d.valor || 0), 0);
-  return { v, online: !!v?.online, ultDep, ultSaq, pend, fichas: v?.fichas || [], fichasHoje, reativar, depHoje };
+  const naMesa = !!v?.online && /crystal roulette/i.test(v?.jogoAtual || "");
+  return { v, naMesa, online: !!v?.online, ultDep, ultSaq, pend, fichas: v?.fichas || [], fichasHoje, reativar, depHoje };
 }
 
 const PERIODOS = [
@@ -79,15 +80,15 @@ function renderCarteira() {
   $("#k-online").textContent = lista.filter((o) => o.x.online).length;
   $("#k-dep").textContent = brl(lista.reduce((s, o) => s + o.x.depHoje, 0));
   $("#k-pend").textContent = lista.reduce((s, o) => s + o.x.pend.length, 0);
-  $("#k-fichas").textContent = lista.reduce((s, o) => s + o.x.fichasHoje.length, 0);
+  $("#k-mesa").textContent = lista.filter((o) => o.x.naMesa).length;
 
-  const passa = (o) => filtro === "todos" || (filtro === "online" && o.x.online) ||
+  const passa = (o) => filtro === "todos" || (filtro === "online" && o.x.online) || (filtro === "mesa" && o.x.naMesa) ||
     (filtro === "pendente" && o.x.pend.length) || (filtro === "reativar" && o.x.reativar);
 
   let html = "";
   for (const [p, titulo, faixa] of PERIODOS) {
     const doPeriodo = lista.filter((o) => o.j.periodo === p && passa(o))
-      .sort((a, b) => (b.x.online - a.x.online) || (b.x.pend.length - a.x.pend.length) || parseInt(a.j.mandar) - parseInt(b.j.mandar));
+      .sort((a, b) => (b.x.naMesa - a.x.naMesa) || (b.x.online - a.x.online) || (b.x.pend.length - a.x.pend.length) || parseInt(a.j.mandar) - parseInt(b.j.mandar));
     if (!doPeriodo.length) continue;
     html += `<div class="grupo"><h2>${titulo}</h2><small>${faixa} · ${doPeriodo.length}</small></div>`;
     html += doPeriodo.map(card).join("");
@@ -102,13 +103,15 @@ function card({ j, x }) {
   else if (v?.vistoEm) estado = `<span class="ponto"></span>visto ${ha(v.vistoEm)}`;
   else estado = `<span class="ponto"></span>${v ? "offline" : "aguardando"}`;
 
-  const tags = [`<span class="tag hora">📲 Mandar às ${j.mandar}</span>`];
+  const tags = [];
+  if (x.online && v?.jogoAtual) tags.push(`<span class="tag ${x.naMesa ? "mesa" : "jogo"}">🎰 ${x.naMesa ? "NA MESA · " : ""}${esc(v.jogoAtual)}</span>`);
+  tags.push(`<span class="tag hora">📲 Mandar às ${j.mandar}</span>`);
   for (const p of x.pend) tags.push(`<span class="tag pend">⏳ Saque pendente ${brl(p.valor)}${p.data ? " · " + ha(p.data) : ""}</span>`);
   if (x.fichas[0]) tags.push(`<span class="tag ouro">🟡 ${esc(x.fichas[0].nome)}${x.fichas[0].valor ? " " + brl(x.fichas[0].valor) : ""}${x.fichas[0].data ? " · " + diaHora(x.fichas[0].data) : ""}</span>`);
   if (x.reativar) tags.push(`<span class="tag reat">🔁 Reativar · +72h sem depósito</span>`);
   if (j.nota) tags.push(`<span class="tag nota">ℹ️ ${esc(j.nota)}</span>`);
 
-  return `<article class="card ${x.online ? "online" : ""} ${x.pend.length ? "pend" : ""}">
+  return `<article class="card ${x.online ? "online" : ""} ${x.naMesa ? "mesa" : ""} ${x.pend.length ? "pend" : ""}">
     <div class="cab">
       <div class="rank">${j.rank}</div>
       <div class="nome"><b>${esc(j.nome)}</b><small>ID ${j.id} · total ${brl(j.base.depositado)}</small></div>
@@ -122,7 +125,7 @@ function card({ j, x }) {
   </article>`;
 }
 
-const ICONE = { online: "🟢", deposito: "💰", pendente: "⏳", saque: "💸", fichas: "🟡" };
+const ICONE = { mesa: "🎰", online: "🟢", deposito: "💰", pendente: "⏳", saque: "💸", fichas: "🟡" };
 function renderLinha() {
   const ev = dados.eventos || [];
   if (!ev.length) {

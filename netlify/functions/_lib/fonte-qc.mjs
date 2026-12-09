@@ -95,6 +95,7 @@ export async function varrerCarteira(carteira, anteriores = {}) {
       online: online ? !!reg : !!ant.online,
       vistoEm: reg ? reg.ultimoSinalEm || reg.entrouEm : ant.vistoEm || null,
       jogoAtual: reg?.jogoAtual || null,
+      jogoAbertoEm: reg?.jogoAbertoEm || null,
       saldo: reg?.saldo ?? ant.saldo ?? null,
       depositos: deps ? juntar(meusDeps, ant.depositos) : ant.depositos || [],
       saques: saqs ? juntar(pagos, ant.saques) : ant.saques || [],
@@ -106,7 +107,7 @@ export async function varrerCarteira(carteira, anteriores = {}) {
   return { retratos, avisos };
 }
 
-const NOMES = { tournament: "prêmio de torneio", cashback: "cashback", deposit: "bônus de depósito", welcome: "bônus de boas-vindas" };
+const NOMES = { campaign: "bônus de campanha", tournament: "prêmio de torneio", reward: "recompensa", mission: "missão", daily: "bônus diário", cashback: "cashback", deposit: "bônus de depósito", welcome: "bônus de boas-vindas" };
 const nomeBonus = (t) => NOMES[String(t || "").toLowerCase()] || t || "bônus";
 
 function juntar(novos = [], antigos = []) {
