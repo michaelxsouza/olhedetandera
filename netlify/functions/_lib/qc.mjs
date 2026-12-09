@@ -2,8 +2,9 @@
 // Token fica só no servidor (variável QC_MCP_TOKEN no Netlify).
 
 const URL_MCP = () => process.env.QC_MCP_URL || "https://api.quantum-core.solutions/api/v1/mcp";
-export const SITE = () => process.env.QC_SITE || "jogouganhou";
+export const SITE = () => process.env.QC_SITE || process.env.QC_CASA || "jogouganhou";
 
+const PROTO = "2025-06-18";
 let sessao = null;
 let iniciado = false;
 let seq = 1;
@@ -14,6 +15,7 @@ function cabecalhos() {
     "Content-Type": "application/json",
     Accept: "application/json, text/event-stream",
     Authorization: `Bearer ${process.env.QC_MCP_TOKEN || ""}`,
+    "mcp-protocol-version": PROTO,
   };
   if (sessao) h["Mcp-Session-Id"] = sessao;
   return h;
@@ -54,7 +56,7 @@ async function iniciar() {
   if (iniciado) return;
   if (!process.env.QC_MCP_TOKEN) throw new Error("Falta a variável QC_MCP_TOKEN no Netlify");
   await rpc("initialize", {
-    protocolVersion: "2025-03-26",
+    protocolVersion: PROTO,
     capabilities: {},
     clientInfo: { name: "olho-de-tandera", version: "1.0.0" },
   });
