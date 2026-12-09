@@ -37,6 +37,11 @@ export async function varrerCarteira(carteira, anteriores = {}) {
   const deps = await tentar("listar_depositos", () => paginar("listar_depositos", { situacao: "paid", de: diaBR(1), ate: diaBR() }));
   const saqs = await tentar("listar_saques", () => paginar("listar_saques", { situacao: "todas", de: diaBR(1), ate: diaBR() }));
 
+  // Fichas Douradas: campanha de giros grátis (System360), uma chamada para a casa toda
+  const campanha = process.env.QC_CAMPANHA_FICHAS || "Fichas Dourad";
+  const giros = await tentar("bonus_e_giros", async () =>
+    (await chamar("bonus_e_giros", comCasa({ campanha, de: diaBR(14), ate: diaBR(), limite: 100 })))?.dados?.giros || null);
+
   // bônus: alguns jogadores por minuto, em rodízio
   const minuto = Math.floor(Date.now() / 60e3);
   const inicio = (minuto * POR_MINUTO_BONUS) % carteira.length;
@@ -68,10 +73,25 @@ export async function varrerCarteira(carteira, anteriores = {}) {
     if (bonus[j.id]) {
       fichas = juntar(bonus[j.id].map((b) => ({
         id: String(b.id), nome: nomeBonus(b.title), valor: b.amount ?? null, data: b.at || null,
-      })), []);
+      })), (ant.fichas || []).filter((f) => f.dourada));
     }
 
+    // giros das Fichas Douradas usados por este jogador
+    let girosUsados = ant.girosUsados ?? null;
+    let fichasEvento = null;
+    if (giros) {
+      const linha = (giros.porJogador || []).find((r) => textos(r).includes(j.uuid));
+      const usados = linha ? somar(linha, /usad|jogad|rodada|used|played/i) : 0;
+      if (girosUsados != null && usados > girosUsados) {
+        fichasEvento = { id: `fd-${Date.now()}`, nome: "as Fichas Douradas", qtd: usados - girosUsados,
+          valor: linha ? somar(linha, /ganh|premi|won|pag/i) || null : null, data: new Date().toISOString(), dourada: true };
+      }
+      girosUsados = usados;
+    }
+    if (fichasEvento) fichas = [fichasEvento, ...fichas].slice(0, 25);
+
     retratos[j.id] = {
+      girosUsados,
       online: online ? !!reg : !!ant.online,
       vistoEm: reg ? reg.ultimoSinalEm || reg.entrouEm : ant.vistoEm || null,
       jogoAtual: reg?.jogoAtual || null,
@@ -95,6 +115,21 @@ function juntar(novos = [], antigos = []) {
     .filter((x) => (vistos.has(x.id) ? false : vistos.add(x.id)))
     .sort((a, b) => (b.data || "").localeCompare(a.data || ""))
     .slice(0, 25);
+}
+
+function textos(o, out = [], p = 0) {
+  if (o == null || p > 4) return out;
+  if (typeof o === "string") out.push(o); else if (typeof o === "object") for (const v of Object.values(o)) textos(v, out, p + 1);
+  return out;
+}
+function somar(o, re, p = 0) {
+  let s = 0;
+  if (!o || typeof o !== "object" || p > 3) return 0;
+  for (const [k, v] of Object.entries(o)) {
+    if (typeof v === "number" && re.test(k)) s += v;
+    else if (typeof v === "object") s += somar(v, re, p + 1);
+  }
+  return s;
 }
 
 export const chamarLivre = (ferramenta, args = {}) => chamar(ferramenta, comCasa(args));
