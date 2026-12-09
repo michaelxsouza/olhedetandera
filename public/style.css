@@ -13,16 +13,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 h1 { font-family: Oswald, Impact, sans-serif; letter-spacing: .06em; margin: 0; font-size: 20px; }
 h1 span { color: var(--vermelho); }
 
-/* Login */
-.login { min-height: 100vh; display: grid; place-content: center; text-align: center; padding: 24px; gap: 8px; }
-.login-olho { width: 120px; margin: 0 auto 8px; filter: drop-shadow(0 0 30px #e0201f88); animation: pisca 6s infinite; }
-.login h1 { font-size: 34px; }
-.login p { color: var(--fraco); margin: 0 0 18px; }
-.login form { display: grid; gap: 10px; width: min(320px, 85vw); margin: auto; }
-.login input { background: var(--painel); border: 1px solid var(--linha); color: var(--texto); padding: 14px; border-radius: 12px; font: inherit; }
-.login button { background: var(--vermelho); border: 0; padding: 14px; border-radius: 12px; font-weight: 700; }
-#login-erro { color: var(--vermelho2); min-height: 1em; }
-
 /* Topo */
 .topo { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center;
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: #0b0b0dee; backdrop-filter: blur(10px); border-bottom: 1px solid var(--linha); }
@@ -141,3 +131,92 @@ h1 span { color: var(--vermelho); }
 .ed-linha select[data-k="periodo"] { grid-column: 1; } .ed-linha select[data-k="mandar"] { grid-column: 2 / 4; }
 .ed-linha input[data-k="telefone"] { grid-column: 1 / 2; } .ed-linha input[data-k="nota"] { grid-column: 2 / 4; }
 .add { display: flex; gap: 8px; margin-top: 10px; } .add button { background: var(--painel2); border: 1px solid var(--linha); border-radius: 10px; padding: 0 14px; font-weight: 600; }
+
+/* ================= Login ================= */
+.login { position: fixed; inset: 0; overflow: hidden; background: #050203; z-index: 30; }
+.palco::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 22%; background: linear-gradient(transparent, #050203); pointer-events: none; }
+.palco { position: absolute; left: 0; top: 0; will-change: transform; }
+.palco-img { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+/* coordenadas em % da imagem (1672×941) */
+.olho-brilho { position: absolute; left: 56.5%; top: 24%; width: 36%; height: 40%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255,170,60,.55), rgba(255,70,10,.28) 48%, transparent 78%);
+  mix-blend-mode: screen; animation: respirar 3.6s ease-in-out infinite; }
+.olho-pupila { position: absolute; left: 74.34%; top: 43.57%; width: 3.9%; height: 31.5%; pointer-events: none; --s: 1.15; --dx: 0px; --dy: 0px;
+  transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scaleX(var(--s));
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, rgba(0,0,0,.8) 70%, transparent 80%);
+  animation: pupila 7s ease-in-out infinite; transition: --s .4s; }
+.olho-pupila.atento { animation: pupila-atenta 2.4s ease-in-out infinite; }
+.olho-pupila.pulso { animation: pupila-pulso .35s ease-out; }
+.olho-reflexo { position: absolute; left: 81%; top: 29%; width: 1.4%; height: 2.2%; border-radius: 50%; background: radial-gradient(#fff, rgba(255,255,255,0) 70%);
+  opacity: .5; filter: blur(1px); animation: reflexo 5s ease-in-out infinite; pointer-events: none; }
+.olho-palpebras { position: absolute; left: 55.2%; top: 21.5%; width: 38.5%; height: 46%; clip-path: ellipse(50% 50% at 50% 50%); pointer-events: none; }
+.olho-palpebras i { position: absolute; left: -8%; right: -8%; height: 62%; }
+.olho-palpebras .sup { top: 0; transform: translateY(-101%); border-radius: 0 0 50% 50% / 0 0 80% 80%;
+  background: radial-gradient(120% 90% at 50% 0%, #0b0303 45%, #1c0707 80%, #3a0e0c 95%, #7a2414 100%); box-shadow: 0 8px 16px rgba(0,0,0,.85); }
+.olho-palpebras .inf { bottom: 0; transform: translateY(101%); border-radius: 50% 50% 0 0 / 80% 80% 0 0;
+  background: radial-gradient(120% 90% at 50% 100%, #0b0303 45%, #1c0707 80%, #3a0e0c 95%, #7a2414 100%); box-shadow: 0 -8px 16px rgba(0,0,0,.85); }
+.olho-palpebras.piscando .sup { animation: piscar-sup .34s ease-in-out; }
+.olho-palpebras.piscando .inf { animation: piscar-inf .34s ease-in-out; }
+.login.acordando .olho-palpebras .sup { animation: acordar-sup 1.5s cubic-bezier(.6,0,.3,1) both; }
+.login.acordando .olho-palpebras .inf { animation: acordar-inf 1.5s cubic-bezier(.6,0,.3,1) both; }
+#brasas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.vinheta { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(3,1,2,.92) 0%, rgba(3,1,2,.55) 34%, rgba(3,1,2,0) 60%),
+              radial-gradient(120% 90% at 70% 45%, transparent 40%, rgba(0,0,0,.65) 100%); }
+
+.login-card { position: absolute; left: clamp(24px, 7vw, 120px); top: 50%; transform: translateY(-50%); width: min(400px, 88vw);
+  padding: 34px 30px 24px; border-radius: 22px; background: rgba(14,8,9,.55); border: 1px solid rgba(255,80,60,.18);
+  backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05); animation: surgir .9s .3s both cubic-bezier(.2,.8,.2,1); }
+.login-marca { display: flex; gap: 14px; align-items: center; margin-bottom: 28px; }
+.login-selo { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: #160707; border: 1px solid rgba(224,32,31,.4); box-shadow: 0 0 24px rgba(224,32,31,.35); flex: none; }
+.login-selo img { width: 40px; }
+.login-marca h1 { font-size: 26px; line-height: 1; letter-spacing: .07em; }
+.login-marca p { margin: 6px 0 0; color: #b9a9ab; font-size: 13px; }
+#form-login { display: grid; gap: 10px; }
+#form-login label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #c9b8ba; }
+.campo { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 0 12px; transition: border-color .2s, box-shadow .2s; }
+.campo:focus-within { border-color: rgba(255,80,50,.7); box-shadow: 0 0 0 4px rgba(224,32,31,.18), 0 0 30px rgba(224,32,31,.2); }
+.campo svg { width: 18px; fill: #8b7b7d; flex: none; }
+.campo input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #fff; font: 500 16px Inter, sans-serif; padding: 15px 0; letter-spacing: .02em; }
+.campo button { background: none; border: 0; font-size: 16px; opacity: .6; padding: 6px; }
+.campo button:hover { opacity: 1; }
+#btn-entrar { margin-top: 6px; display: flex; justify-content: center; align-items: center; gap: 10px; border: 0; border-radius: 12px; padding: 15px;
+  font: 700 15px Inter, sans-serif; letter-spacing: .04em; color: #fff; background: linear-gradient(135deg, #ff3b2f, #b3120f); box-shadow: 0 10px 30px rgba(224,32,31,.35); transition: transform .15s, box-shadow .2s, filter .2s; }
+#btn-entrar:hover { transform: translateY(-1px); box-shadow: 0 14px 36px rgba(224,32,31,.5); filter: brightness(1.08); }
+#btn-entrar b { transition: transform .2s; } #btn-entrar:hover b { transform: translateX(4px); }
+#btn-entrar:disabled { filter: grayscale(.3) brightness(.85); }
+.login.carregando #btn-entrar span::after { content: "…"; }
+#login-erro { color: #ff7b70; min-height: 1.2em; font-size: 13px; text-align: center; }
+.login-rodape { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.07); font-size: 12px; color: #8f8183; }
+.ponto-vivo { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--verde); box-shadow: 0 0 8px var(--verde); margin-right: 4px; animation: pulso 1.8s infinite; }
+
+.login.erro .login-card { animation: tremer .45s; border-color: rgba(255,59,48,.6); }
+.login.erro .olho-brilho { background: radial-gradient(closest-side, rgba(255,40,20,.9), rgba(255,0,0,.4) 50%, transparent 80%); animation: none; opacity: 1; }
+.login.saindo { animation: sair .7s ease-in forwards; }
+.login.saindo .login-card { opacity: 0; transform: translateY(-50%) scale(.96); transition: .35s; }
+
+@media (max-width: 900px) {
+  .vinheta { background: linear-gradient(180deg, rgba(3,1,2,0) 30%, rgba(3,1,2,.75) 58%, rgba(3,1,2,.97) 80%), radial-gradient(120% 70% at 50% 30%, transparent 40%, rgba(0,0,0,.6) 100%); }
+  .login-card { left: 50%; top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 26px 22px 18px; animation-name: surgir-mob; }
+  .login.saindo .login-card { transform: translateX(-50%) scale(.96); }
+  .login-marca { margin-bottom: 20px; }
+  .login-marca h1 { font-size: 22px; }
+  .login-rodape { flex-direction: column; gap: 6px; align-items: center; }
+}
+
+@keyframes respirar { 0%,100% { opacity: .45; transform: scale(1); } 50% { opacity: .85; transform: scale(1.04); } }
+@keyframes pupila { 0%,100% { --s: 1.15; } 40% { --s: 1.55; } 70% { --s: 1.25; } }
+@keyframes pupila-atenta { 0%,100% { --s: 2.1; } 50% { --s: 2.4; } }
+@keyframes pupila-pulso { 0% { --s: 1.15; } 40% { --s: 1.9; } 100% { --s: 1.6; } }
+@keyframes reflexo { 0%,100% { opacity: .35; } 50% { opacity: .7; } }
+@keyframes piscar-sup { 0%,100% { transform: translateY(-101%); } 45%,55% { transform: translateY(-12%); } }
+@keyframes piscar-inf { 0%,100% { transform: translateY(101%); } 45%,55% { transform: translateY(12%); } }
+@keyframes acordar-sup { 0%,35% { transform: translateY(-12%); } 55% { transform: translateY(-40%); } 62% { transform: translateY(-25%); } 100% { transform: translateY(-101%); } }
+@keyframes acordar-inf { 0%,35% { transform: translateY(12%); } 55% { transform: translateY(40%); } 62% { transform: translateY(25%); } 100% { transform: translateY(101%); } }
+@keyframes surgir { from { opacity: 0; transform: translateY(-46%); } to { opacity: 1; transform: translateY(-50%); } }
+@keyframes surgir-mob { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes tremer { 20%,60% { margin-left: -8px; } 40%,80% { margin-left: 8px; } }
+@keyframes sair { to { opacity: 0; filter: brightness(1.6) blur(4px); } }
+@property --s { syntax: "<number>"; inherits: false; initial-value: 1.15; }
+@media (prefers-reduced-motion: reduce) { .olho-brilho, .olho-pupila, .olho-reflexo, .login-card { animation: none !important; } }

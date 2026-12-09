@@ -42,18 +42,24 @@ function toast(msg) {
 
 // ---------- login ----------
 function mostrarLogin(erro = "") {
-  $("#app").hidden = true; $("#login").hidden = false; $("#login-erro").textContent = erro;
+  $("#app").hidden = true; $("#login").hidden = false; $("#login").classList.remove("saindo"); $("#login-erro").textContent = erro;
+  window.dispatchEvent(new Event("tandera:login-aberto"));
   setTimeout(() => $("#senha").focus(), 50);
 }
 function sair() { localStorage.removeItem("tandera-senha"); senha = ""; mostrarLogin(); }
+const olho = (estado) => window.dispatchEvent(new CustomEvent("tandera:olho", { detail: estado }));
 $("#form-login").addEventListener("submit", async (e) => {
   e.preventDefault();
   senha = $("#senha").value.trim();
+  $("#btn-entrar").disabled = true; olho("carregando");
   try {
     await api("estado");
     localStorage.setItem("tandera-senha", senha);
+    olho("ok");
+    await new Promise((r) => setTimeout(r, 650));
     iniciarApp();
-  } catch (err) { mostrarLogin(err.message); }
+  } catch (err) { olho("erro"); mostrarLogin(err.message); }
+  $("#btn-entrar").disabled = false;
 });
 $("#btn-sair").onclick = sair;
 

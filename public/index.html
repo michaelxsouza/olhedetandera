@@ -14,18 +14,44 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
+  <link rel="preload" as="image" href="/login-olho.jpg">
 </head>
 <body>
   <!-- Login -->
   <section id="login" class="login" hidden>
-    <img src="/icon.svg" alt="" class="login-olho">
-    <h1>OLHO DE <span>TANDERA</span></h1>
-    <p>Visão além do alcance da carteira VIP</p>
-    <form id="form-login">
-      <input id="senha" type="password" placeholder="Senha do painel" autocomplete="current-password" required>
-      <button type="submit">Entrar</button>
-      <small id="login-erro"></small>
-    </form>
+    <div class="palco" id="palco" aria-hidden="true">
+      <img src="/login-olho.jpg" alt="" class="palco-img" id="palco-img" fetchpriority="high">
+      <div class="olho-brilho"></div>
+      <div class="olho-pupila" id="pupila"></div>
+      <div class="olho-reflexo"></div>
+      <div class="olho-palpebras" id="palpebras"><i class="sup"></i><i class="inf"></i></div>
+    </div>
+    <canvas id="brasas" aria-hidden="true"></canvas>
+    <div class="vinheta" aria-hidden="true"></div>
+
+    <div class="login-card">
+      <div class="login-marca">
+        <span class="login-selo"><img src="/icon.svg" alt=""></span>
+        <div>
+          <h1>OLHO DE <span>TANDERA</span></h1>
+          <p>Vigia da carteira VIP · Jogou Ganhou</p>
+        </div>
+      </div>
+      <form id="form-login" autocomplete="on">
+        <label for="senha">Senha de acesso</label>
+        <div class="campo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1zm2 0h6V7a3 3 0 0 0-6 0v3z"/></svg>
+          <input id="senha" type="password" placeholder="Digite a senha" autocomplete="current-password" required>
+          <button type="button" id="ver-senha" aria-label="Mostrar senha">👁</button>
+        </div>
+        <button type="submit" id="btn-entrar"><span>Entrar</span><b>→</b></button>
+        <small id="login-erro" role="alert"></small>
+      </form>
+      <div class="login-rodape">
+        <span><i class="ponto-vivo"></i> Vigia ativo 24h</span>
+        <span>🔒 Acesso restrito à equipe</span>
+      </div>
+    </div>
   </section>
 
   <!-- App -->
@@ -128,6 +154,7 @@
   </main>
 
   <div id="toast" class="toast" hidden></div>
+  <script src="/login.js" type="module"></script>
   <script src="/app.js" type="module"></script>
 </body>
 </html>
