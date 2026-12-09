@@ -73,6 +73,7 @@ export async function varrerCarteira(carteira, anteriores = {}) {
     if (bonus[j.id]) {
       fichas = juntar(bonus[j.id].map((b) => ({
         id: String(b.id), nome: nomeBonus(b.title), valor: b.amount ?? null, data: b.at || null,
+        ...(/free_?(rounds|spins?)/i.test(b.title || "") ? { dourada: true, qtd: null } : {}),
       })), (ant.fichas || []).filter((f) => f.dourada));
     }
 
@@ -107,7 +108,7 @@ export async function varrerCarteira(carteira, anteriores = {}) {
   return { retratos, avisos };
 }
 
-const NOMES = { campaign: "bônus de campanha", tournament: "prêmio de torneio", reward: "recompensa", mission: "missão", daily: "bônus diário", cashback: "cashback", deposit: "bônus de depósito", welcome: "bônus de boas-vindas" };
+const NOMES = { free_rounds_win: "ganho nas Fichas Douradas", free_rounds: "Fichas Douradas", campaign: "bônus de campanha", tournament: "prêmio de torneio", reward: "recompensa", mission: "missão", daily: "bônus diário", cashback: "cashback", deposit: "bônus de depósito", welcome: "bônus de boas-vindas" };
 const nomeBonus = (t) => NOMES[String(t || "").toLowerCase()] || t || "bônus";
 
 function juntar(novos = [], antigos = []) {

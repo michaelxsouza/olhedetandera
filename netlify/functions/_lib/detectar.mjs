@@ -49,7 +49,7 @@ export function detectarEventos(jogador, antes, agora) {
     ev.push({ ...base, tipo: "saque", valor: s.valor, titulo: `💸 ${nome} sacou ${brl(s.valor)}`, texto: `#${jogador.rank} ${jogador.nome}` });
   }
   for (const f of novos(antes.fichas, agora.fichas).filter((f) => f.dourada || antes.fichasConhecidas)) {
-    ev.push({ ...base, tipo: "fichas", valor: f.valor, titulo: f.dourada ? `🟡 ${nome} usou as Fichas Douradas` : `🎁 ${nome} pegou ${f.nome}${f.valor ? " de " + brl(f.valor) : ""}`, texto: f.dourada ? `${f.qtd} giro(s)${f.valor ? " · ganhou " + brl(f.valor) : ""} · #${jogador.rank} ${jogador.nome}` : `Bônus · #${jogador.rank} ${jogador.nome}` });
+    ev.push({ ...base, tipo: "fichas", valor: f.valor, titulo: f.dourada ? `🟡 ${nome} usou as Fichas Douradas${f.valor ? " e ganhou " + brl(f.valor) : ""}` : `🎁 ${nome} pegou ${f.nome}${f.valor ? " de " + brl(f.valor) : ""}`, texto: f.dourada ? `${f.qtd ? f.qtd + " giro(s) · " : ""}${f.valor ? "ganhou " + brl(f.valor) : "giros grátis"} · #${jogador.rank} ${jogador.nome}` : `Bônus · #${jogador.rank} ${jogador.nome}` });
   }
   return ev;
 }
