@@ -359,3 +359,11 @@ $("#btn-salvar-cart").onclick = async () => {
   try { await api("carteira", { method: "PUT", body: JSON.stringify(rascunho) }); toast("Carteira salva ✅"); await carregar(); abrirEditor(); }
   catch (e) { toast(e.message); }
 };
+
+// tocar nos números do topo aplica o filtro (ex.: "saques pendentes" mostra só quem tem saque pendente)
+$$(".kpi[data-ir]").forEach((k) => (k.onclick = () => {
+  abrirAba("carteira");
+  const b = document.querySelector(`.filtros [data-f="${k.dataset.ir}"]`);
+  if (b) b.click();
+  $("#lista").scrollIntoView({ behavior: "smooth", block: "start" });
+}));

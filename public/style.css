@@ -220,3 +220,5 @@ h1 span { color: var(--vermelho); }
 @keyframes sair { to { opacity: 0; filter: brightness(1.6) blur(4px); } }
 @property --s { syntax: "<number>"; inherits: false; initial-value: 1.15; }
 @media (prefers-reduced-motion: reduce) { .olho-brilho, .olho-pupila, .olho-reflexo, .login-card { animation: none !important; } }
+
+.kpi[data-ir] { cursor: pointer; transition: border-color .2s; } .kpi[data-ir]:hover { border-color: #555; }
