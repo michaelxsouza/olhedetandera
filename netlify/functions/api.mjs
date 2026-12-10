@@ -1,5 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import { lerCarteira, salvarCarteira } from "./_lib/carteira.mjs";
+import { lerContatos, salvarContato, apagarContato, porJogadorNoDia, diaBR } from "./_lib/contatos.mjs";
 import { salvarInscricao, enviarPush, lerInscricoes } from "./_lib/push.mjs";
 import { rodarVigia } from "./_lib/vigia-core.mjs";
 import { listarFerramentas } from "./_lib/qc.mjs";
@@ -38,6 +39,8 @@ export default async (req) => {
         avisos: estado.avisos || [],
         ferramentas: estado.ferramentas || {},
         inscricoes,
+        contatosHoje: porJogadorNoDia(await lerContatos()),
+        hoje: diaBR(),
       });
     }
 
@@ -67,6 +70,14 @@ export default async (req) => {
         avisos: estado.avisos || [],
       });
     }
+
+    // Contatos da atendente
+    if (rota === "contatos" && req.method === "GET") {
+      const de = url.searchParams.get("de") || diaBR(), ate = url.searchParams.get("ate") || de;
+      return json((await lerContatos()).filter((x) => x.dia >= de && x.dia <= ate));
+    }
+    if (rota === "contatos" && req.method === "POST") return json({ ok: true, contato: await salvarContato(await req.json()) });
+    if (rota === "contatos" && req.method === "DELETE") { await apagarContato(url.searchParams.get("id")); return json({ ok: true }); }
 
     // Carteira editável
     if (rota === "carteira" && req.method === "GET") return json(await lerCarteira());

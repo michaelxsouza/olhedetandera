@@ -4,6 +4,7 @@ import { lerCarteira, primeiroNome } from "./carteira.mjs";
 import { varrerCarteira } from "./fonte-qc.mjs";
 import { detectarEventos, ultimoDeposito, brl } from "./detectar.mjs";
 import { enviarPush } from "./push.mjs";
+import { lerContatos, porJogadorNoDia } from "./contatos.mjs";
 
 const loja = () => getStore({ name: "olho", consistency: "strong" });
 const MAX_EVENTOS = 400;
@@ -41,7 +42,7 @@ export async function rodarVigia({ origem = "agenda" } = {}) {
     }
 
     eventos.push(...lembretes(carteira, estado));
-    const resumo = resumoDoDia(carteira, estado);
+    const resumo = resumoDoDia(carteira, estado, porJogadorNoDia(await lerContatos().catch(() => [])));
     if (resumo) eventos.push(resumo);
 
     // limpa marcas de envio de outros dias
@@ -95,7 +96,7 @@ function lembretes(carteira, estado) {
 }
 
 // 📊 Resumo do dia às 23h
-function resumoDoDia(carteira, estado) {
+function resumoDoDia(carteira, estado, contatos = {}) {
   const { dia, hora } = agoraBR();
   const horaResumo = Number(process.env.HORA_RESUMO || 23);
   const chave = `${dia}:resumo`;
@@ -113,10 +114,12 @@ function resumoDoDia(carteira, estado) {
     if (ehHojeBR(v.vistoEm)) jogaram.push(primeiroNome(j.nome));
     if (v.reativarDe) sumidos.push(primeiroNome(j.nome));
   }
+  const regs = carteira.map((j) => contatos[j.id]).filter(Boolean);
+  const falaram = regs.filter((r) => r.falou).length, responderam = regs.filter((r) => r.respondeu).length;
   return {
     tipo: "resumo", em: new Date().toISOString(),
     titulo: `📊 Resumo: carteira depositou ${brl(depositado)} hoje`,
-    texto: `Sacou ${brl(sacado)} · ${depositaram.length} depositaram · ${jogaram.length} entraram${sumidos.length ? ` · +72h sem depósito: ${sumidos.join(", ")}` : ""}`,
-    detalhe: { depositado, sacado, depositaram, jogaram, sumidos },
+    texto: `Sacou ${brl(sacado)} · ${depositaram.length} depositaram · ${jogaram.length} entraram · contatos: ${falaram}/${carteira.length}, ${responderam} responderam${sumidos.length ? ` · +72h sem depósito: ${sumidos.join(", ")}` : ""}`,
+    detalhe: { depositado, sacado, depositaram, jogaram, sumidos, falaram, responderam },
   };
 }

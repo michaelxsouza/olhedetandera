@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0b0d">
+  <meta name="theme-color" content="#09090b">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Tandera">
@@ -12,7 +12,7 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
   <link rel="preload" as="image" href="/login-olho.jpg">
 </head>
@@ -56,102 +56,146 @@
 
   <!-- App -->
   <main id="app" hidden>
-    <header class="topo">
-      <div class="marca">
-        <img src="/icon.svg" alt="" class="olho" id="olho">
-        <div>
-          <h1>OLHO DE <span>TANDERA</span></h1>
-          <small id="status-vigia">Carregando…</small>
-        </div>
-      </div>
-      <button id="btn-sino" class="sino" title="Ativar notificações">🔔</button>
-    </header>
-
-    <div id="banner" class="banner" hidden></div>
-    <div id="aprovacoes" class="aprovacoes" hidden></div>
-
-    <section class="resumo">
-      <div class="kpi" data-ir="online"><b id="k-online">0</b><span>online agora</span></div>
-      <div class="kpi"><b id="k-dep">R$ 0</b><span>depositado hoje</span></div>
-      <div class="kpi alerta" data-ir="pendente"><b id="k-pend">0</b><span>saques pendentes</span></div>
-      <div class="kpi ouro" data-ir="mesa"><b id="k-mesa">0</b><span>na Crystal</span></div>
-    </section>
-
-    <nav class="abas">
-      <button data-aba="carteira" class="ativa">Carteira</button>
-      <button data-aba="linha">Ao vivo <i id="badge-linha" hidden></i></button>
-      <button data-aba="ajustes">Ajustes</button>
+    <nav class="abas" aria-label="Navegação">
+      <div class="nav-marca"><img src="/icon.svg" alt=""><b>Tandera</b></div>
+      <button data-aba="carteira" class="ativa"><i data-ic="carteira"></i><span>Carteira</span></button>
+      <button data-aba="linha"><i data-ic="aovivo"></i><span>Ao vivo</span><em id="badge-linha" hidden></em></button>
+      <button data-aba="contatos"><i data-ic="contatos"></i><span>Contatos</span></button>
+      <button data-aba="ajustes"><i data-ic="ajustes"></i><span>Ajustes</span></button>
     </nav>
 
-    <section id="aba-carteira" class="aba">
-      <div class="filtros">
-        <button data-f="todos" class="ativo">Todos</button>
-        <button data-f="online">🟢 Online</button>
-        <button data-f="mesa">🎰 Na mesa</button>
-        <button data-f="pendente">⏳ Pendentes</button>
-        <button data-f="reativar">🔁 Reativar</button>
-      </div>
-      <div id="lista"></div>
-    </section>
+    <div class="conteudo">
+      <header class="topo">
+        <div class="marca">
+          <img src="/icon.svg" alt="" class="olho" id="olho">
+          <div>
+            <h1 id="titulo-aba">Carteira</h1>
+            <small id="status-vigia">Carregando…</small>
+          </div>
+        </div>
+        <button id="btn-sino" class="icon-btn" title="Notificações" data-ic="sino"></button>
+      </header>
 
-    <section id="aba-linha" class="aba" hidden>
-      <div id="linha"></div>
-    </section>
+      <div id="banner" class="banner" hidden></div>
+      <div id="aprovacoes" class="aprovacoes" hidden></div>
 
-    <section id="aba-ajustes" class="aba" hidden>
-      <div class="cartao">
-        <h3>Notificações no celular</h3>
-        <p class="sub" id="push-status">—</p>
-        <label class="chave"><input type="checkbox" data-pref="online" checked> 🟢 Ficou online</label>
-        <label class="chave"><input type="checkbox" data-pref="mesa" checked> 🎰 Entrou na Crystal Roulette</label>
-        <label class="chave"><input type="checkbox" data-pref="deposito" checked> 💰 Depositou</label>
-        <label class="chave"><input type="checkbox" data-pref="pendente" checked> ⏳ Pediu saque (pendente)</label>
-        <label class="chave"><input type="checkbox" data-pref="aprovacao" checked> 🚨 Saque que precisa de aprovação</label>
-        <label class="chave"><input type="checkbox" data-pref="saque" checked> 💸 Sacou</label>
-        <label class="chave"><input type="checkbox" data-pref="fichas" checked> 🟡 Usou fichas douradas / bônus</label>
-        <label class="chave"><input type="checkbox" data-pref="saldo" checked> 🪫 Zerou o saldo jogando</label>
-        <label class="chave"><input type="checkbox" data-pref="reativar" checked> 🔁 Completou 72h sem depositar</label>
-        <label class="chave"><input type="checkbox" data-pref="lembrete" checked> 📲 Lembrete da hora de chamar</label>
-        <label class="chave"><input type="checkbox" data-pref="resumo" checked> 📊 Resumo do dia às 23h</label>
+      <section id="aba-carteira" class="aba">
+        <div class="resumo">
+          <button class="kpi verde" data-ir="online"><i data-ic="online"></i><b id="k-online">0</b><span>Online agora</span></button>
+          <div class="kpi"><i data-ic="carteiraDin"></i><b id="k-dep">R$ 0</b><span>Depositado hoje</span></div>
+          <button class="kpi alerta" data-ir="pendente"><i data-ic="pendente"></i><b id="k-pend">0</b><span>Saques pendentes</span></button>
+          <button class="kpi ouro" data-ir="mesa"><i data-ic="mesa"></i><b id="k-mesa">0</b><span>Na Crystal</span></button>
+        </div>
+        <div class="filtros" role="tablist">
+          <button data-f="todos" class="ativo">Todos</button>
+          <button data-f="online" data-ic="online">Online</button>
+          <button data-f="mesa" data-ic="mesa">Na mesa</button>
+          <button data-f="pendente" data-ic="pendente">Pendentes</button>
+          <button data-f="reativar" data-ic="reativar">Reativar</button>
+          <button data-f="semcontato" data-ic="semcontato">Sem contato hoje</button>
+        </div>
+        <div id="lista" class="grade"></div>
+      </section>
+
+      <section id="aba-linha" class="aba" hidden>
+        <div id="linha" class="linha"></div>
+      </section>
+
+      <section id="aba-contatos" class="aba" hidden>
+        <div class="cont-topo">
+          <label class="data"><span>De</span><input type="date" id="cont-de"></label>
+          <label class="data"><span>Até</span><input type="date" id="cont-ate"></label>
+          <button id="cont-csv" class="btn btn-verde" data-ic="baixar">Baixar planilha</button>
+        </div>
+        <div class="resumo" id="cont-resumo"></div>
+        <div id="cont-lista"></div>
+      </section>
+
+      <section id="aba-ajustes" class="aba" hidden>
+        <h4 class="secao">Notificações</h4>
+        <div class="grupo-lista">
+          <div class="item-lista destaque">
+            <i class="bolha" data-ic="celular"></i>
+            <div class="txt"><b>Este aparelho</b><small id="push-status">—</small></div>
+          </div>
+          <label class="item-lista"><div class="txt">Ficou online</div><input type="checkbox" class="switch" data-pref="online" checked></label>
+          <label class="item-lista"><div class="txt">Entrou na Crystal Roulette</div><input type="checkbox" class="switch" data-pref="mesa" checked></label>
+          <label class="item-lista"><div class="txt">Depositou</div><input type="checkbox" class="switch" data-pref="deposito" checked></label>
+          <label class="item-lista"><div class="txt">Pediu saque</div><input type="checkbox" class="switch" data-pref="pendente" checked></label>
+          <label class="item-lista"><div class="txt">Saque que precisa de aprovação</div><input type="checkbox" class="switch" data-pref="aprovacao" checked></label>
+          <label class="item-lista"><div class="txt">Sacou</div><input type="checkbox" class="switch" data-pref="saque" checked></label>
+          <label class="item-lista"><div class="txt">Fichas douradas / bônus</div><input type="checkbox" class="switch" data-pref="fichas" checked></label>
+          <label class="item-lista"><div class="txt">Zerou o saldo jogando</div><input type="checkbox" class="switch" data-pref="saldo" checked></label>
+          <label class="item-lista"><div class="txt">72h sem depositar</div><input type="checkbox" class="switch" data-pref="reativar" checked></label>
+          <label class="item-lista"><div class="txt">Lembrete da hora de chamar</div><input type="checkbox" class="switch" data-pref="lembrete" checked></label>
+          <label class="item-lista"><div class="txt">Resumo do dia às 23h</div><input type="checkbox" class="switch" data-pref="resumo" checked></label>
+        </div>
         <div class="botoes">
-          <button id="btn-ativar" class="primario">Ativar neste aparelho</button>
-          <button id="btn-teste">Mandar teste</button>
+          <button id="btn-ativar" class="btn btn-primario" data-ic="sino">Ativar neste aparelho</button>
+          <button id="btn-teste" class="btn" data-ic="teste">Mandar teste</button>
         </div>
         <details class="dica">
           <summary>Usa iPhone?</summary>
           <p>No Safari, toque em <b>Compartilhar → Adicionar à Tela de Início</b>, abra o Tandera pelo ícone e só então toque em “Ativar neste aparelho”. No Android funciona direto no Chrome.</p>
         </details>
-      </div>
-      <div class="cartao">
-        <h3>Mensagem do WhatsApp</h3>
-        <p class="sub">Use {saudacao} e {nome}. Vale para o botão 💬 de todos os cards.</p>
-        <textarea id="msg-whats" rows="4"></textarea>
-        <div class="botoes"><button id="btn-msg" class="primario">Salvar mensagem</button></div>
-      </div>
-      <div class="cartao">
-        <h3>Carteira (<span id="cart-qtd">0</span> jogadores)</h3>
-        <p class="sub">Edite período, horário de chamar e telefone. Para adicionar, cole o id completo do jogador (do painel Quantum).</p>
-        <div id="editor"></div>
-        <div class="add">
-          <input id="novo-id" placeholder="Id completo do jogador (36 caracteres)">
-          <button id="btn-add">Adicionar</button>
+
+        <h4 class="secao">Mensagem do WhatsApp</h4>
+        <div class="cartao">
+          <p class="sub">Use {saudacao} e {nome}. Vale para o botão do WhatsApp de todos os cards.</p>
+          <textarea id="msg-whats" rows="4"></textarea>
+          <div class="botoes"><button id="btn-msg" class="btn btn-primario">Salvar mensagem</button></div>
         </div>
-        <div class="botoes"><button id="btn-salvar-cart" class="primario">Salvar carteira</button></div>
-      </div>
-      <div class="cartao">
-        <h3>Vigia</h3>
-        <p class="sub" id="vigia-info">—</p>
-        <div class="botoes">
-          <button id="btn-varrer" class="primario">Varrer agora</button>
-          <a href="#" id="link-diag">Diagnóstico do Quantum Core</a>
+
+        <h4 class="secao">Carteira · <span id="cart-qtd">0</span> jogadores</h4>
+        <div class="cartao">
+          <p class="sub">Edite período, horário de chamar e telefone. Para adicionar, cole o id completo do jogador (do painel Quantum).</p>
+          <div id="editor"></div>
+          <div class="add">
+            <input id="novo-id" placeholder="Id completo do jogador (36 caracteres)">
+            <button id="btn-add" class="btn" data-ic="mais">Adicionar</button>
+          </div>
+          <div class="botoes"><button id="btn-salvar-cart" class="btn btn-primario">Salvar carteira</button></div>
         </div>
-        <ul id="avisos" class="avisos"></ul>
-      </div>
-      <div class="cartao">
-        <button id="btn-sair">Sair</button>
-      </div>
-    </section>
+
+        <h4 class="secao">Vigia</h4>
+        <div class="cartao">
+          <p class="sub" id="vigia-info">—</p>
+          <div class="botoes">
+            <button id="btn-varrer" class="btn btn-primario" data-ic="varrer">Varrer agora</button>
+            <a href="#" id="link-diag" class="btn btn-link">Diagnóstico do Quantum Core</a>
+          </div>
+          <ul id="avisos" class="avisos"></ul>
+        </div>
+
+        <button id="btn-sair" class="btn btn-sair" data-ic="sair">Sair</button>
+        <p class="versao">Olho de Tandera · Jogou Ganhou</p>
+      </section>
+    </div>
   </main>
+
+  <!-- Registrar contato -->
+  <div id="modal-contato" class="modal" hidden>
+    <form class="folha" id="form-contato">
+      <div class="folha-cab">
+        <div><small>Registrar contato</small><b id="mc-nome">—</b></div>
+        <button type="button" class="fechar" data-fechar>✕</button>
+      </div>
+      <div class="pergunta"><span>Falou hoje?</span><div class="sn" data-campo="falou"><button type="button" data-v="sim">Sim</button><button type="button" data-v="nao">Não</button></div></div>
+      <div class="pergunta"><span>Respondeu?</span><div class="sn" data-campo="respondeu"><button type="button" data-v="sim">Sim</button><button type="button" data-v="nao">Não</button></div></div>
+      <div class="pergunta"><span>Depositou?</span><div class="sn" data-campo="depositou"><button type="button" data-v="sim">Sim</button><button type="button" data-v="nao">Não</button></div></div>
+      <div class="valor" data-mostrar="depositou"><span>R$</span><input id="mc-vdep" inputmode="decimal" placeholder="Valor do depósito"></div>
+      <div class="pergunta"><span>Pediu saque?</span><div class="sn" data-campo="pediuSaque"><button type="button" data-v="sim">Sim</button><button type="button" data-v="nao">Não</button></div></div>
+      <div class="valor" data-mostrar="pediuSaque"><span>R$</span><input id="mc-vsaq" inputmode="decimal" placeholder="Valor do saque"></div>
+      <small class="dica-auto" id="mc-auto"></small>
+      <label class="obs-label">Observação</label>
+      <div class="chips" id="mc-chips">
+        <button type="button">pediu bônus</button><button type="button">não atende</button><button type="button">vai depositar depois</button><button type="button">reclamou</button><button type="button">sem saldo</button>
+      </div>
+      <textarea id="mc-obs" rows="2" placeholder="Ex.: pediu bônus, não atende…"></textarea>
+      <input id="mc-atendente" placeholder="Seu nome (atendente)">
+      <button type="submit" class="salvar">Salvar contato</button>
+    </form>
+  </div>
 
   <div id="toast" class="toast" hidden></div>
   <script src="/login.js" type="module"></script>

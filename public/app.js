@@ -1,4 +1,6 @@
 // Olho de Tandera — painel
+import { I, pintarIcones } from "./icones.js";
+pintarIcones();
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const brl = (v) => v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: v >= 1000 ? 0 : 2 });
@@ -77,9 +79,9 @@ function jogadorVivo(j) {
 }
 
 const PERIODOS = [
-  ["manha", "☀️ Manhã", "6h às 11h59"],
-  ["tarde", "🌤️ Tarde", "12h às 17h59"],
-  ["noite", "🌙 Noite", "18h às 5h59"],
+  ["manha", "Manhã", "6h às 11h59"],
+  ["tarde", "Tarde", "12h às 17h59"],
+  ["noite", "Noite", "18h às 5h59"],
 ];
 
 function renderCarteira() {
@@ -92,14 +94,15 @@ function renderCarteira() {
   renderAprovacoes(lista);
 
   const passa = (o) => filtro === "todos" || (filtro === "online" && o.x.online) || (filtro === "mesa" && o.x.naMesa) ||
-    (filtro === "pendente" && o.x.pend.length) || (filtro === "reativar" && o.x.reativar);
+    (filtro === "pendente" && o.x.pend.length) || (filtro === "reativar" && o.x.reativar) ||
+    (filtro === "semcontato" && !dados.contatosHoje?.[o.j.id]);
 
   let html = "";
   for (const [p, titulo, faixa] of PERIODOS) {
     const doPeriodo = lista.filter((o) => o.j.periodo === p && passa(o))
       .sort((a, b) => (b.x.naMesa - a.x.naMesa) || (b.x.online - a.x.online) || (b.x.pend.length - a.x.pend.length) || parseInt(a.j.mandar) - parseInt(b.j.mandar));
     if (!doPeriodo.length) continue;
-    html += `<div class="grupo"><h2>${titulo}</h2><small>${faixa} · ${doPeriodo.length}</small></div>`;
+    html += `<div class="grupo ${p}"><h2>${I[p]}${titulo}</h2><small>${faixa} · ${doPeriodo.length}</small></div>`;
     html += doPeriodo.map(card).join("");
   }
   $("#lista").innerHTML = html || `<div class="vazio"><img src="/icon.svg" alt="">Ninguém neste filtro agora.</div>`;
@@ -112,7 +115,7 @@ function renderAprovacoes(lista) {
   const el = $("#aprovacoes");
   el.hidden = !itens.length;
   el.innerHTML = itens.map(({ j, p }) => `<div class="aprov-item">
-      <div><b>🚨 ${esc(j.nome.split(" ")[0])} pediu saque de ${brl(p.valor)}</b>
+      ${I.aprovacao}<div><b>${esc(j.nome.split(" ")[0])} pediu saque de ${brl(p.valor)}</b>
       <small>Precisa de aprovação${p.motivo ? " · " + esc(p.motivo) : ""}${p.data ? " · " + ha(p.data) : ""} · #${j.rank}</small></div>
       <button data-visto="${esc(p.id)}">Vi</button></div>`).join("");
   el.querySelectorAll("[data-visto]").forEach((b) => (b.onclick = () => {
@@ -134,35 +137,45 @@ function linkWhats(j) {
   return `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`;
 }
 
+const iniciais = (n) => n.split(" ").filter(Boolean).filter((_, i, a) => i === 0 || i === a.length - 1).map((p) => p[0]).join("").toUpperCase();
+const curtoBRL = (v) => v >= 1000 ? `R$ ${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : brl(v);
+
 function card({ j, x }) {
   const v = x.v;
-  let estado;
-  if (x.online) estado = `<span class="ponto"></span>online${v.saldo != null ? "<br><small>saldo " + brl(v.saldo) + "</small>" : ""}`;
-  else if (v?.vistoEm) estado = `<span class="ponto"></span>visto ${ha(v.vistoEm)}`;
-  else estado = `<span class="ponto"></span>${v ? "offline" : "aguardando"}`;
+  let estado, classeEstado = "off";
+  if (x.online) { classeEstado = x.naMesa ? "mesa" : "on"; estado = v?.jogoAtual ? esc(v.jogoAtual) : "Online agora"; }
+  else if (v?.vistoEm) estado = `Visto ${ha(v.vistoEm)}`;
+  else estado = v ? "Offline" : "Aguardando leitura";
 
-  const tags = [];
-  if (x.online && v?.jogoAtual) tags.push(`<span class="tag ${x.naMesa ? "mesa" : "jogo"}">🎰 ${x.naMesa ? "NA MESA · " : ""}${esc(v.jogoAtual)}</span>`);
-  tags.push(`<span class="tag hora">📲 Mandar às ${j.mandar}</span>`);
-  for (const p of x.pend) tags.push(precisaAprovacao(p)
-    ? `<span class="tag aprov">🚨 Saque ${brl(p.valor)} · precisa de aprovação${p.data ? " · " + ha(p.data) : ""}</span>`
-    : `<span class="tag pend">⏳ Saque pendente ${brl(p.valor)}${p.data ? " · " + ha(p.data) : ""}</span>`);
-  if (x.fichas[0]) tags.push(`<span class="tag ouro">🟡 ${esc(x.fichas[0].nome)}${x.fichas[0].valor ? " " + brl(x.fichas[0].valor) : ""}${x.fichas[0].data ? " · " + diaHora(x.fichas[0].data) : ""}</span>`);
-  if (x.reativar) tags.push(`<span class="tag reat">🔁 Reativar · +72h sem depósito</span>`);
-  if (j.nota) tags.push(`<span class="tag nota">ℹ️ ${esc(j.nota)}</span>`);
+  const alertas = [];
+  for (const p of x.pend) alertas.push(precisaAprovacao(p)
+    ? `<div class="alerta-card aprov">${I.aprovacao}<span><b>Saque ${brl(p.valor)}</b> · precisa de aprovação${p.data ? " · " + ha(p.data) : ""}</span></div>`
+    : `<div class="alerta-card pend">${I.pendente}<span><b>Saque pendente ${brl(p.valor)}</b>${p.data ? " · " + ha(p.data) : ""}</span></div>`);
+  if (x.naMesa) alertas.push(`<div class="alerta-card mesa">${I.mesa}<span><b>Na mesa</b> · ${esc(v.jogoAtual)}</span></div>`);
+
+  const tags = [`<span class="tag">${I.lembrete}Chamar às ${j.mandar}</span>`];
+  if (x.fichas[0]) tags.push(`<span class="tag ouro">${I.fichas}${esc(x.fichas[0].nome)}${x.fichas[0].valor ? " " + brl(x.fichas[0].valor) : ""}${x.fichas[0].data ? " · " + diaHora(x.fichas[0].data) : ""}</span>`);
+  if (x.reativar) tags.push(`<span class="tag reat">${I.reativar}+72h sem depósito</span>`);
+  if (j.nota) tags.push(`<span class="tag nota">${I.info}${esc(j.nota)}</span>`);
 
   return `<article class="card ${x.online ? "online" : ""} ${x.naMesa ? "mesa" : ""} ${x.pend.length ? "pend" : ""}">
     <div class="cab">
-      <div class="rank">${j.rank}</div>
-      <div class="nome"><b>${esc(j.nome)}</b><small>ID ${j.id} · total ${brl(j.base.depositado)}</small></div>
-      <div class="estado">${estado}</div>
+      <div class="avatar ${classeEstado}"><span>${iniciais(j.nome)}</span><i>${j.rank}</i></div>
+      <div class="nome"><b>${esc(j.nome)}</b><small class="${classeEstado}"><i class="ponto"></i>${estado}</small></div>
+      <div class="total"><b>${curtoBRL(j.base.depositado)}</b><small>depositado</small></div>
     </div>
-    <div class="linhas">
-      <div class="cel"><span>Último depósito</span><b>${x.ultDep?.valor != null ? brl(x.ultDep.valor) : (x.ultDep ? "—" : "—")}</b>${x.ultDep?.data ? `<em>${diaHora(x.ultDep.data)}</em>` : ""}</div>
-      <div class="cel"><span>Último saque</span><b>${x.ultSaq ? brl(x.ultSaq.valor) : "—"}</b>${x.ultSaq?.data ? `<em>${diaHora(x.ultSaq.data)}</em>` : ""}</div>
+    ${alertas.join("")}
+    <div class="stats">
+      <div><span>${I.deposito}Depósito</span><b>${x.ultDep?.valor != null ? brl(x.ultDep.valor) : "—"}</b><em>${x.ultDep?.data ? diaHora(x.ultDep.data) : "&nbsp;"}</em></div>
+      <div><span>${I.saque}Saque</span><b>${x.ultSaq ? brl(x.ultSaq.valor) : "—"}</b><em>${x.ultSaq?.data ? diaHora(x.ultSaq.data) : "&nbsp;"}</em></div>
+      <div><span>${I.carteiraDin}Saldo</span><b>${x.online && v?.saldo != null ? brl(v.saldo) : "—"}</b><em>${x.online ? "agora" : "quando online"}</em></div>
     </div>
     <div class="tags">${tags.join("")}</div>
-    <div class="acoes"><a class="zap" href="${linkWhats(j)}" target="_blank" rel="noopener">💬 WhatsApp${j.telefone ? "" : " · escolher contato"}</a></div>
+    ${chipContato(dados.contatosHoje?.[j.id])}
+    <div class="acoes">
+      <a class="btn btn-zap" href="${linkWhats(j)}" target="_blank" rel="noopener">${I.whats}WhatsApp</a>
+      <button class="btn" data-reg="${j.id}">${I.registrar}Registrar contato</button>
+    </div>
   </article>`;
 }
 
@@ -177,7 +190,7 @@ function renderLinha() {
   for (const e of ev) {
     const d = new Date(e.em).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" });
     if (d !== diaAtual) { html += `<div class="dia">${d}</div>`; diaAtual = d; }
-    html += `<div class="ev ${e.tipo}"><div class="ic">${ICONE[e.tipo] || "👁️"}</div>
+    html += `<div class="ev ${e.tipo}"><div class="ic-ev">${I[e.tipo] || I.aovivo}</div>
       <div><b>${esc(e.titulo.replace(/^\S+\s/, ""))}</b><small>${esc(e.texto)}</small></div><div class="qd">${hora(e.em)}</div></div>`;
   }
   $("#linha").innerHTML = html;
@@ -224,11 +237,15 @@ function marcarLinhaVista() {
 }
 
 // ---------- abas e filtros ----------
+const TITULOS = { carteira: "Carteira", linha: "Ao vivo", contatos: "Contatos", ajustes: "Ajustes" };
 function abrirAba(nome) {
+  $("#titulo-aba").textContent = TITULOS[nome] || "Tandera";
+  scrollTo({ top: 0 });
   $$(".abas button").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === nome));
   $$(".aba").forEach((a) => (a.hidden = a.id !== `aba-${nome}`));
   if (nome === "linha") marcarLinhaVista();
   if (nome === "ajustes") abrirEditor();
+  if (nome === "contatos") carregarContatos();
 }
 $$(".abas button").forEach((b) => (b.onclick = () => abrirAba(b.dataset.aba)));
 $$(".filtros button").forEach((b) => (b.onclick = () => {
@@ -341,7 +358,7 @@ function renderEditor() {
     <select data-k="mandar">${Array.from({ length: 24 }, (_, h) => `${h}h`).map((h) => `<option ${j.mandar === h ? "selected" : ""}>${h}</option>`).join("")}</select>
     <input data-k="telefone" inputmode="tel" placeholder="Telefone (DDD)" value="${esc(j.telefone || "")}">
     <input data-k="nota" placeholder="Observação" value="${esc(j.nota || "")}">
-    <button data-rm="${i}" title="Tirar da carteira">✕</button>
+    <button data-rm="${i}" title="Tirar da carteira">${I.lixo}</button>
   </div>`).join("");
   $$("#editor [data-k]").forEach((el) => (el.oninput = () => { rascunho[+el.closest(".ed-linha").dataset.i][el.dataset.k] = el.value; }));
   $$("#editor [data-rm]").forEach((b) => (b.onclick = () => { rascunho.splice(+b.dataset.rm, 1); renderEditor(); }));
@@ -367,3 +384,118 @@ $$(".kpi[data-ir]").forEach((k) => (k.onclick = () => {
   if (b) b.click();
   $("#lista").scrollIntoView({ behavior: "smooth", block: "start" });
 }));
+
+// ================= Contatos da atendente =================
+function chipContato(c) {
+  if (!c) return `<div class="contato-hoje sem">${I.semcontato}Sem contato registrado hoje</div>`;
+  const partes = [c.falou ? "Falou" : "Não falou", c.respondeu ? "respondeu" : "sem resposta"];
+  if (c.depositou) partes.push(`depositou ${c.valorDeposito ? brl(c.valorDeposito) : ""}`.trim());
+  if (c.pediuSaque) partes.push(`pediu saque ${c.valorSaque ? brl(c.valorSaque) : ""}`.trim());
+  return `<div class="contato-hoje ${c.respondeu ? "ok" : c.falou ? "meio" : "nao"}">${I.contatos}${partes.join(" · ")}${c.obs ? ` · “${esc(c.obs)}”` : ""}<em>${hora(c.em)}${c.atendente ? " · " + esc(c.atendente) : ""}</em></div>`;
+}
+
+const respostas = {};
+let jogadorContato = null;
+function marcar(campo, v) {
+  respostas[campo] = v;
+  $$(`.sn[data-campo="${campo}"] button`).forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  $$(`[data-mostrar="${campo}"]`).forEach((el) => (el.hidden = v !== "sim"));
+}
+$$(".sn button").forEach((b) => (b.onclick = () => marcar(b.closest(".sn").dataset.campo, b.dataset.v)));
+$$("#mc-chips button").forEach((b) => (b.onclick = () => {
+  const o = $("#mc-obs"); o.value = o.value ? `${o.value}, ${b.textContent}` : b.textContent;
+}));
+$$("[data-fechar]").forEach((b) => (b.onclick = () => ($("#modal-contato").hidden = true)));
+$("#modal-contato").addEventListener("click", (e) => { if (e.target.id === "modal-contato") e.target.hidden = true; });
+
+function abrirContato(id) {
+  const j = dados.carteira.find((x) => x.id === id);
+  if (!j) return;
+  jogadorContato = j;
+  const x = jogadorVivo(j);
+  $("#mc-nome").textContent = `#${j.rank} ${j.nome}`;
+  // pré-preenche com o que o Quantum Core já viu hoje
+  const depHoje = (x.v?.depositos || []).filter((d) => ehHoje(d.data)).reduce((s, d) => s + (d.valor || 0), 0);
+  const saqHoje = [...(x.v?.pendentes || []), ...(x.v?.saques || [])].filter((s) => ehHoje(s.data)).reduce((s, d) => s + (d.valor || 0), 0);
+  marcar("falou", "sim"); marcar("respondeu", null);
+  marcar("depositou", depHoje ? "sim" : "nao"); marcar("pediuSaque", saqHoje ? "sim" : "nao");
+  $("#mc-vdep").value = depHoje ? String(depHoje).replace(".", ",") : "";
+  $("#mc-vsaq").value = saqHoje ? String(saqHoje).replace(".", ",") : "";
+  $("#mc-auto").textContent = depHoje || saqHoje
+    ? `Preenchido pelo Quantum Core: ${depHoje ? "depositou " + brl(depHoje) + " hoje" : ""}${depHoje && saqHoje ? " · " : ""}${saqHoje ? "pediu saque de " + brl(saqHoje) + " hoje" : ""}` : "";
+  $("#mc-obs").value = "";
+  $("#mc-atendente").value = localStorage.getItem("tandera-atendente") || "";
+  $("#modal-contato").hidden = false;
+}
+$("#lista").addEventListener("click", (e) => { const b = e.target.closest("[data-reg]"); if (b) abrirContato(b.dataset.reg); });
+
+$("#form-contato").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!respostas.respondeu) return toast("Marque se respondeu (sim ou não)");
+  const atendente = $("#mc-atendente").value.trim();
+  if (atendente) localStorage.setItem("tandera-atendente", atendente);
+  const j = jogadorContato;
+  try {
+    await api("contatos", { method: "POST", body: JSON.stringify({
+      jogadorId: j.id, nome: j.nome, rank: j.rank, atendente, ...respostas,
+      valorDeposito: $("#mc-vdep").value, valorSaque: $("#mc-vsaq").value, obs: $("#mc-obs").value,
+    }) });
+    $("#modal-contato").hidden = true;
+    toast(`Contato com ${j.nome.split(" ")[0]} salvo ✅`);
+    await carregar();
+  } catch (err) { toast(err.message); }
+});
+
+// ---------- aba Contatos ----------
+const hojeISO = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+$("#cont-de").value = $("#cont-ate").value = hojeISO();
+$("#cont-de").onchange = $("#cont-ate").onchange = () => carregarContatos();
+let contatosLista = [];
+async function carregarContatos() {
+  try {
+    contatosLista = await api(`contatos?de=${$("#cont-de").value}&ate=${$("#cont-ate").value}`);
+    renderContatos();
+  } catch (e) { toast(e.message); }
+}
+function renderContatos() {
+  const l = contatosLista;
+  const jog = new Set(l.map((c) => c.jogadorId));
+  const soma = (f) => l.reduce((s, c) => s + (Number(c[f]) || 0), 0);
+  $("#cont-resumo").innerHTML = `
+    <div class="kpi">${I.contatos}<b>${jog.size}/${dados.carteira.length}</b><span>Contatados</span></div>
+    <div class="kpi verde">${I.msg}<b>${l.filter((c) => c.respondeu).length}</b><span>Responderam</span></div>
+    <div class="kpi">${I.deposito}<b>${brl(soma("valorDeposito"))}</b><span>Depósitos marcados</span></div>
+    <div class="kpi alerta">${I.saque}<b>${brl(soma("valorSaque"))}</b><span>Saques marcados</span></div>`;
+  if (!l.length) { $("#cont-lista").innerHTML = `<div class="vazio">Nenhum contato registrado nesse período.</div>`; return; }
+  let html = "", dia = "";
+  for (const c of l) {
+    if (c.dia !== dia) { dia = c.dia; html += `<div class="dia">${new Date(dia + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" })}</div>`; }
+    html += `<div class="cont-item">
+      <div class="cont-cab"><b>#${c.rank ?? "–"} ${esc(c.nome)}</b><span>${hora(c.em)}${c.atendente ? " · " + esc(c.atendente) : ""}</span></div>
+      <div class="cont-tags">
+        <span class="t ${c.falou ? "s" : "n"}">Falou: ${c.falou ? "sim" : "não"}</span>
+        <span class="t ${c.respondeu ? "s" : "n"}">Respondeu: ${c.respondeu ? "sim" : "não"}</span>
+        <span class="t ${c.depositou ? "s" : "n"}">Depositou: ${c.depositou ? (c.valorDeposito ? brl(c.valorDeposito) : "sim") : "não"}</span>
+        <span class="t ${c.pediuSaque ? "a" : "n"}">Saque: ${c.pediuSaque ? (c.valorSaque ? brl(c.valorSaque) : "sim") : "não"}</span>
+      </div>
+      ${c.obs ? `<p class="cont-obs">“${esc(c.obs)}”</p>` : ""}
+      <button class="cont-apagar" data-apagar="${c.id}">Apagar</button>
+    </div>`;
+  }
+  $("#cont-lista").innerHTML = html;
+  $$("[data-apagar]").forEach((b) => (b.onclick = async () => {
+    if (b.dataset.conf !== "1") { b.dataset.conf = "1"; b.textContent = "Toque de novo para apagar"; return; }
+    try { await api(`contatos?id=${b.dataset.apagar}`, { method: "DELETE" }); toast("Registro apagado"); carregarContatos(); carregar(); } catch (e) { toast(e.message); }
+  }));
+}
+$("#cont-csv").onclick = () => {
+  const sn = (v) => (v ? "sim" : "não");
+  const linhas = [["Data", "Hora", "Rank", "Jogador", "Atendente", "Falou", "Respondeu", "Depositou", "Valor depósito", "Pediu saque", "Valor saque", "Observação"],
+    ...contatosLista.map((c) => [c.dia, hora(c.em), c.rank ?? "", c.nome, c.atendente || "", sn(c.falou), sn(c.respondeu), sn(c.depositou),
+      c.valorDeposito ? String(c.valorDeposito).replace(".", ",") : "", sn(c.pediuSaque), c.valorSaque ? String(c.valorSaque).replace(".", ",") : "", c.obs || ""])];
+  const csv = "\ufeff" + linhas.map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `contatos-${$("#cont-de").value}_a_${$("#cont-ate").value}.csv`;
+  a.click();
+};

@@ -1,6 +1,6 @@
 // Service worker do Olho de Tandera: recebe os pushes e mostra na tela do celular
-const CACHE = "tandera-v4";
-const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/icon.svg", "/icon-192.png", "/badge.png"];
+const CACHE = "tandera-v6";
+const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/icones.js", "/login.js", "/icon.svg", "/icon-192.png", "/badge.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}));
