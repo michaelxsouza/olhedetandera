@@ -56,6 +56,7 @@ export default async (req) => {
           online: vivos.filter((v) => v.online).length,
           naMesa: vivos.filter((v) => v.online && /crystal roulette/i.test(v.jogoAtual || "")).length,
           pendentes: vivos.reduce((s, v) => s + (v.pendentes || []).length, 0),
+          aprovar: vivos.reduce((s, v) => s + (v.pendentes || []).filter((p) => (p.valor || 0) >= 5000 || p.motivo).length, 0),
           depositadoCarteiraHoje: vivos.reduce((s, v) => s + (v.depositos || []).filter((d) => ehHojeBR(d.data)).reduce((a, d) => a + (d.valor || 0), 0), 0),
         };
         if (comFin && !base.semAcesso) {

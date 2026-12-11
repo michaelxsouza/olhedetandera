@@ -116,15 +116,27 @@ function renderCarteira() {
 }
 
 // 🚨 faixa fixa com saques que precisam de aprovação (some ao tocar em "Vi")
+let aprovAberta = false;
 function renderAprovacoes(lista) {
   const vistos = new Set(JSON.parse(localStorage.getItem("tandera-aprov-vistos") || "[]"));
   const itens = lista.flatMap(({ j, x }) => x.pend.filter(precisaAprovacao).map((p) => ({ j, p }))).filter(({ p }) => !vistos.has(p.id));
   const el = $("#aprovacoes");
   el.hidden = !itens.length;
-  el.innerHTML = itens.map(({ j, p }) => `<div class="aprov-item">
-      ${I.aprovacao}<div><b>${esc(j.nome.split(" ")[0])} pediu saque de ${brl(p.valor)}</b>
-      <small>Precisa de aprovação${p.motivo ? " · " + esc(p.motivo) : ""}${p.data ? " · " + ha(p.data) : ""} · #${j.rank}</small></div>
-      <button data-visto="${esc(p.id)}">Vi</button></div>`).join("");
+  if (!itens.length) return;
+  const total = itens.reduce((s, { p }) => s + (p.valor || 0), 0);
+  const visiveis = aprovAberta ? itens : [];
+  el.innerHTML = `
+    <button class="aprov-resumo" data-abrir-aprov>
+      <span class="aprov-ic">${I.aprovacao}</span>
+      <span class="aprov-txt"><b>${itens.length} saque${itens.length > 1 ? "s" : ""} aguardando aprovação</b><small>${esc(casaInfo().nome)} · ${brl(total)} no total</small></span>
+      <span class="aprov-ver">${aprovAberta ? "Ocultar" : "Ver"}${I.abaixo}</span>
+    </button>
+    ${visiveis.map(({ j, p }) => `<div class="aprov-item">
+      <div><b>${esc(j.nome.split(" ")[0])} · ${brl(p.valor)}</b>
+      <small>${p.motivo ? esc(p.motivo) : "Acima do limite da casa"}${p.data ? " · " + ha(p.data) : ""} · #${j.rank}</small></div>
+      <button data-visto="${esc(p.id)}">Vi</button></div>`).join("")}`;
+  el.classList.toggle("aberta", aprovAberta);
+  el.querySelector("[data-abrir-aprov]").onclick = () => { aprovAberta = !aprovAberta; renderAprovacoes(lista); };
   el.querySelectorAll("[data-visto]").forEach((b) => (b.onclick = () => {
     vistos.add(b.dataset.visto);
     localStorage.setItem("tandera-aprov-vistos", JSON.stringify([...vistos].slice(-200)));
@@ -252,6 +264,7 @@ function marcarLinhaVista() {
 const TITULOS = { casas: "Minhas casas", carteira: "Carteira", linha: "Ao vivo", financeiro: "Financeiro", contatos: "Contatos", ajustes: "Ajustes" };
 function abrirAba(nome) {
   $("#titulo-aba").textContent = TITULOS[nome] || "Tandera";
+  $("#app").classList.toggle("em-casas", nome === "casas");
   scrollTo({ top: 0 });
   $$(".abas button").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === nome));
   $$(".aba").forEach((a) => (a.hidden = a.id !== `aba-${nome}`));
@@ -579,36 +592,61 @@ async function carregarCasas() {
 function renderCasas() {
   const ativas = casasInfo.filter((c) => !c.semAcesso);
   const soma = (k) => ativas.reduce((s, c) => s + (c.hoje?.[k] || 0), 0);
+  const somaC = (k) => ativas.reduce((s, c) => s + (c[k] || 0), 0);
+  const dep = soma("depositos"), res = soma("resultado");
+  const hojeTxt = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+  const hojeCap = hojeTxt.charAt(0).toUpperCase() + hojeTxt.slice(1);
+  const aprovar = somaC("aprovar");
+
   $("#total-casas").innerHTML = `
-    <div class="total-cab"><b>Hoje em todas as casas</b><small>${ativas.length} de ${casasInfo.length} casas conectadas</small></div>
-    <div class="resumo">
-      <div class="kpi verde">${I.deposito}<b>${brl(soma("depositos"))}</b><span>Depósitos</span></div>
-      <div class="kpi alerta">${I.saque}<b>${brl(soma("saques"))}</b><span>Saques</span></div>
-      <div class="kpi">${I.mesa}<b>${brl(soma("ggr"))}</b><span>GGR</span></div>
-      <div class="kpi ${soma("resultado") >= 0 ? "verde" : "alerta"}">${I.financeiro}<b>${brl(soma("resultado"))}</b><span>Resultado líquido</span></div>
-    </div>`;
-  $("#grade-casas").innerHTML = casasInfo.map((c) => `
-    <button class="casa-card ${c.semAcesso ? "sem" : ""} ${c.slug === casaAtual ? "atual" : ""}" data-casa="${c.slug}" style="--c:${c.cor}">
-      <div class="casa-topo">
-        <div class="casa-logo">${logoHTML(c)}</div>
-        <span class="pill ${c.semAcesso ? "sem" : "ok"}">${c.semAcesso ? "sem acesso" : `<i></i>vigiando`}</span>
+    <section class="painel-hoje">
+      <div class="ph-cab">
+        <div><small>${hojeCap}</small><h2>Resumo de hoje</h2></div>
+        <span class="pill ${ativas.length === casasInfo.length ? "ok" : "sem"}">${ativas.length === casasInfo.length ? "<i></i>" : ""}${ativas.length} de ${casasInfo.length} casas conectadas</span>
       </div>
-      <div class="casa-nome"><b>${esc(c.nome)}</b><small>${esc(c.dominio)}</small></div>
-      ${c.semAcesso
-        ? `<div class="casa-sem">${I.chave}<span>Para acompanhar, cadastre o token desta casa no Netlify como <b>QC_TOKEN_${c.slug.toUpperCase()}</b>.</span></div>`
-        : `<div class="casa-kpis">
-            <div><span>Depósitos hoje</span><b>${c.hoje ? brl(c.hoje.depositos) : "—"}</b></div>
-            <div><span>Saques hoje</span><b>${c.hoje ? brl(c.hoje.saques) : "—"}</b></div>
-            <div><span>GGR hoje</span><b>${c.hoje ? brl(c.hoje.ggr) : "—"}</b></div>
-            <div><span>Resultado</span><b class="${(c.hoje?.resultado || 0) >= 0 ? "pos" : "neg"}">${c.hoje ? brl(c.hoje.resultado) : "—"}</b></div>
-          </div>
-          <div class="casa-mini">
-            <span>${I.carteira}${c.carteira} na carteira</span>
-            <span class="${c.online ? "on" : ""}">${I.online}${c.online} online</span>
-            ${c.naMesa ? `<span class="ouro">${I.mesa}${c.naMesa} na Crystal</span>` : ""}
-            ${c.pendentes ? `<span class="amb">${I.pendente}${c.pendentes} saque(s)</span>` : ""}
-          </div>`}
-    </button>`).join("");
+      <div class="ph-grid">
+        <div class="ph-item ph-destaque ${res >= 0 ? "pos" : "neg"}">
+          <span>Resultado líquido</span><b>${brl(res)}</b><em>GGR ${brl(soma("ggr"))}</em>
+        </div>
+        <div class="ph-item"><span>${I.deposito}Depósitos</span><b class="verde">${brl(dep)}</b><em>${ativas.filter((c) => c.hoje?.depositos).length} casas com depósito</em></div>
+        <div class="ph-item"><span>${I.saque}Saques pagos</span><b>${brl(soma("saques"))}</b><em>${somaC("pendentes")} pendentes na carteira</em></div>
+        <div class="ph-item"><span>${I.online}Carteira online</span><b>${somaC("online")}</b><em>${somaC("naMesa")} na Crystal · ${somaC("carteira")} acompanhados</em></div>
+      </div>
+      ${aprovar ? `<div class="ph-alerta">${I.aprovacao}<span><b>${aprovar} saque${aprovar > 1 ? "s" : ""}</b> da carteira aguardando aprovação</span></div>` : ""}
+    </section>`;
+
+  const ordem = [...casasInfo].sort((a, b) => (a.semAcesso - b.semAcesso) || ((b.hoje?.depositos || 0) - (a.hoje?.depositos || 0)));
+  const maxDep = Math.max(1, ...ordem.map((c) => c.hoje?.depositos || 0));
+  const cel = (v, cls = "") => `<b class="${cls}">${v == null ? "—" : brl(v)}</b>`;
+  $("#grade-casas").innerHTML = `
+    <div class="tab-cab"><h3>Casas</h3><small>ordenadas pelos depósitos de hoje · toque para abrir</small></div>
+    <div class="tabela-casas">
+      <div class="tc-linha tc-titulos">
+        <span>Casa</span><span>Depósitos</span><span>Saques</span><span>GGR</span><span>Resultado</span><span>Carteira</span><span></span>
+      </div>
+      ${ordem.map((c) => {
+        const h = c.hoje || {};
+        const part = dep ? Math.round(((h.depositos || 0) / dep) * 100) : 0;
+        return `<button class="tc-linha tc-casa ${c.semAcesso ? "sem" : ""} ${c.slug === casaAtual ? "atual" : ""}" data-casa="${c.slug}" style="--c:${c.cor}">
+          <span class="tc-nome">
+            <span class="tc-logo">${logoHTML(c)}</span>
+            <span class="tc-dom"><i class="tc-dot ${c.semAcesso ? "" : "on"}"></i>${esc(c.dominio)}</span>
+          </span>
+          <span class="tc-dep" data-r="Depósitos">${cel(h.depositos, "verde")}<i class="tc-barra"><i style="width:${((h.depositos || 0) / maxDep) * 100}%"></i></i><em>${part}% do total</em></span>
+          <span data-r="Saques">${cel(h.saques)}</span>
+          <span data-r="GGR">${cel(h.ggr, (h.ggr || 0) < 0 ? "neg" : "")}</span>
+          <span data-r="Resultado">${cel(h.resultado, (h.resultado || 0) >= 0 ? "pos" : "neg")}</span>
+          <span class="tc-cart" data-r="Carteira">
+            <em class="${c.online ? "on" : ""}">${I.online}${c.online}</em>
+            ${c.pendentes ? `<em class="amb">${I.pendente}${c.pendentes}</em>` : ""}
+            ${c.aprovar ? `<em class="red">${I.aprovacao}${c.aprovar}</em>` : ""}
+            ${c.naMesa ? `<em class="ouro">${I.mesa}${c.naMesa}</em>` : ""}
+          </span>
+          <span class="tc-ir">${I.seta}</span>
+        </button>`;
+      }).join("")}
+    </div>
+    <p class="tc-legenda"><span>${I.online} online</span><span>${I.pendente} saques pendentes</span><span>${I.aprovacao} precisam de aprovação</span><span>${I.mesa} na Crystal</span></p>`;
   $$("[data-casa]").forEach((b) => (b.onclick = async () => { await trocarCasa(b.dataset.casa); abrirAba("carteira"); }));
 }
 
