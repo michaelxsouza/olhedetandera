@@ -167,14 +167,32 @@ function card({ j, x }) {
   else estado = v ? "Offline" : "Aguardando leitura";
 
   const alertas = [];
-  for (const p of x.pend) alertas.push(precisaAprovacao(p)
-    ? `<div class="alerta-card aprov">${I.aprovacao}<span><b>Saque ${brl(p.valor)}</b> · precisa de aprovação${p.data ? " · " + ha(p.data) : ""}</span></div>`
-    : `<div class="alerta-card pend">${I.pendente}<span><b>Saque pendente ${brl(p.valor)}</b>${p.data ? " · " + ha(p.data) : ""}</span></div>`);
+  for (const p of x.pend) {
+    const parado = p.data && (Date.now() - new Date(p.data)) / 3600e3 >= 2;
+    const quando = p.data ? ` · ${parado ? `<b class="parado">${I.parado}parado ${ha(p.data).replace("há ", "há ")}</b>` : ha(p.data)}` : "";
+    alertas.push(precisaAprovacao(p)
+      ? `<div class="alerta-card aprov">${I.aprovacao}<span><b>Saque ${brl(p.valor)}</b> · precisa de aprovação${quando}</span></div>`
+      : `<div class="alerta-card pend ${parado ? "parado" : ""}">${parado ? I.parado : I.pendente}<span><b>Saque pendente ${brl(p.valor)}</b>${quando}</span></div>`);
+  }
+  // 🛡️ risco (alertas abertos no Quantum Core + sinais como caça-bônus)
+  const rk = v?.risco, sinais = v?.sinais || [];
+  if ((rk && (rk.alto || rk.medio)) || sinais.length) {
+    const nivel = rk?.alto || sinais.length ? "alto" : "medio";
+    const partes = [];
+    if (rk?.alto) partes.push(`${rk.alto} alto${rk.alto > 1 ? "s" : ""}`);
+    if (rk?.medio) partes.push(`${rk.medio} médio${rk.medio > 1 ? "s" : ""}`);
+    alertas.push(`<details class="risco-card ${nivel}">
+      <summary>${I.risco}<span><b>${sinais.length ? esc(sinais.join(" · ")) : "Alertas de risco"}</b>${partes.length ? ` · ${partes.join(", ")}` : ""}</span>${I.abaixo}</summary>
+      <ul>${(rk?.titulos || []).map((t) => `<li>${esc(t)}</li>`).join("") || "<li>Sinal marcado na classificação do Quantum Core</li>"}</ul>
+      <small>Confira no painel do Quantum Core antes de oferecer bônus.</small>
+    </details>`);
+  }
   if (x.naMesa) alertas.push(`<div class="alerta-card mesa">${I.mesa}<span><b>Na mesa</b> · ${esc(v.jogoAtual)}</span></div>`);
 
   const tags = [`<span class="tag">${I.lembrete}Chamar às ${j.mandar}</span>`];
   if (x.fichas[0]) tags.push(`<span class="tag ouro">${I.fichas}${esc(x.fichas[0].nome)}${x.fichas[0].valor ? " " + brl(x.fichas[0].valor) : ""}${x.fichas[0].data ? " · " + diaHora(x.fichas[0].data) : ""}</span>`);
   if (x.reativar) tags.push(`<span class="tag reat">${I.reativar}+72h sem depósito</span>`);
+  if (v?.estagio && v.estagio !== "ativo" && v.estagio !== "novo") tags.push(`<span class="tag reat">${I.lembrete}${esc(v.estagio)}</span>`);
   if (j.nota) tags.push(`<span class="tag nota">${I.info}${esc(j.nota)}</span>`);
 
   return `<article class="card ${x.online ? "online" : ""} ${x.naMesa ? "mesa" : ""} ${x.pend.length ? "pend" : ""}">
@@ -198,7 +216,7 @@ function card({ j, x }) {
   </article>`;
 }
 
-const ICONE = { aprovacao: "🚨", saldo: "🪫", reativar: "🔁", lembrete: "📲", resumo: "📊", mesa: "🎰", online: "🟢", deposito: "💰", pendente: "⏳", saque: "💸", fichas: "🟡" };
+const ICONE = { parado: "⏰", risco: "🛡️", aprovacao: "🚨", saldo: "🪫", reativar: "🔁", lembrete: "📲", resumo: "📊", mesa: "🎰", online: "🟢", deposito: "💰", pendente: "⏳", saque: "💸", fichas: "🟡" };
 function renderLinha() {
   const ev = dados.eventos || [];
   if (!ev.length) {
@@ -499,6 +517,7 @@ function renderContatos() {
     <div class="kpi verde">${I.msg}<b>${l.filter((c) => c.respondeu).length}</b><span>Responderam</span></div>
     <div class="kpi">${I.deposito}<b>${brl(soma("valorDeposito"))}</b><span>Depósitos marcados</span></div>
     <div class="kpi alerta">${I.saque}<b>${brl(soma("valorSaque"))}</b><span>Saques marcados</span></div>`;
+  renderDesempenho(l);
   if (!l.length) { $("#cont-lista").innerHTML = `<div class="vazio">Nenhum contato registrado nesse período.</div>`; return; }
   let html = "", dia = "";
   for (const c of l) {
@@ -640,13 +659,14 @@ function renderCasas() {
             <em class="${c.online ? "on" : ""}">${I.online}${c.online}</em>
             ${c.pendentes ? `<em class="amb">${I.pendente}${c.pendentes}</em>` : ""}
             ${c.aprovar ? `<em class="red">${I.aprovacao}${c.aprovar}</em>` : ""}
+            ${c.parados ? `<em class="red">${I.parado}${c.parados}</em>` : ""}
             ${c.naMesa ? `<em class="ouro">${I.mesa}${c.naMesa}</em>` : ""}
           </span>
           <span class="tc-ir">${I.seta}</span>
         </button>`;
       }).join("")}
     </div>
-    <p class="tc-legenda"><span>${I.online} online</span><span>${I.pendente} saques pendentes</span><span>${I.aprovacao} precisam de aprovação</span><span>${I.mesa} na Crystal</span></p>`;
+    <p class="tc-legenda"><span>${I.online} online</span><span>${I.pendente} saques pendentes</span><span>${I.aprovacao} precisam de aprovação</span><span>${I.parado} parados +2h</span><span>${I.mesa} na Crystal</span></p>`;
   $$("[data-casa]").forEach((b) => (b.onclick = async () => { await trocarCasa(b.dataset.casa); abrirAba("carteira"); }));
 }
 
@@ -767,4 +787,50 @@ function renderFin(r, de, ate) {
       <div class="grupo-lista">${pend.map((p) => `<div class="item-lista linha-fin"><i class="bolha amb">${I.pendente}</i><div class="txt">${esc(p.player || "Jogador")}<small>${p.requestedAt ? ha(p.requestedAt) : ""}</small></div><b>${brl(p.amount)}</b></div>`).join("")}</div>` : ""}
     ${jogos.length ? `<h4 class="secao">Jogos mais apostados</h4>
       <div class="grupo-lista">${jogos.map((g, i) => `<div class="item-lista linha-fin"><i class="bolha">${i + 1}</i><div class="txt">${esc(g.name)}<small>${esc(g.provider || "")}</small></div><b>${brl(g.wagered)}</b></div>`).join("")}</div>` : ""}`;
+}
+
+// ================= Desempenho da atendente =================
+// "Depositou depois do contato" = o Quantum Core registrou depósito do jogador em até 48h depois do contato.
+const JANELA_CONV_MS = 48 * 3600e3;
+function renderDesempenho(lista) {
+  const el = $("#cont-desempenho");
+  if (!lista.length) { el.innerHTML = ""; return; }
+  const deps = Object.fromEntries((dados?.carteira || []).map((j) => [j.id, j.ao_vivo?.depositos || []]));
+  const porAt = {};
+  for (const c of lista) {
+    const a = c.atendente || "Sem nome";
+    const g = (porAt[a] ||= { contatos: 0, jogadores: new Set(), falou: 0, respondeu: 0, marcado: 0, conv: new Map() });
+    g.contatos++; g.jogadores.add(c.jogadorId);
+    if (c.falou) g.falou++;
+    if (c.respondeu) g.respondeu++;
+    g.marcado += Number(c.valorDeposito) || 0;
+    const t0 = new Date(c.em).getTime();
+    const depois = (deps[c.jogadorId] || []).filter((d) => { const t = new Date(d.data).getTime(); return t >= t0 && t - t0 <= JANELA_CONV_MS; });
+    for (const d of depois) g.conv.set(`${c.jogadorId}:${d.id}`, { jogador: c.jogadorId, valor: d.valor || 0 });
+  }
+  const linhas = Object.entries(porAt).map(([nome, g]) => {
+    const conv = [...g.conv.values()];
+    const jogConv = new Set(conv.map((x) => x.jogador)).size;
+    const valorConv = conv.reduce((s, x) => s + x.valor, 0);
+    return { nome, contatos: g.contatos, jogadores: g.jogadores.size, resp: g.contatos ? g.respondeu / g.contatos : 0, marcado: g.marcado, jogConv, valorConv, taxa: g.jogadores.size ? jogConv / g.jogadores.size : 0 };
+  }).sort((a, b) => b.valorConv - a.valorConv || b.contatos - a.contatos);
+  const tot = linhas.reduce((t, x) => ({ contatos: t.contatos + x.contatos, jogadores: t.jogadores + x.jogadores, jogConv: t.jogConv + x.jogConv, valorConv: t.valorConv + x.valorConv }), { contatos: 0, jogadores: 0, jogConv: 0, valorConv: 0 });
+  const pct = (v) => `${Math.round(v * 100)}%`;
+  el.innerHTML = `
+    <h4 class="secao">Desempenho no período</h4>
+    <div class="desemp-hero">
+      <div><span>Depositaram depois do contato</span><b>${tot.jogConv} de ${tot.jogadores}</b><em>${pct(tot.jogadores ? tot.jogConv / tot.jogadores : 0)} de conversão</em></div>
+      <div><span>Valor depositado depois do contato</span><b class="verde">${brl(tot.valorConv)}</b><em>confirmado pelo Quantum Core, em até 48h</em></div>
+    </div>
+    <div class="grupo-lista desemp">
+      <div class="item-lista desemp-cab"><span>Atendente</span><span>Contatos</span><span>Responderam</span><span>Conversão</span><span>Depositado</span></div>
+      ${linhas.map((x) => `<div class="item-lista desemp-linha">
+        <span class="nome"><i class="av">${esc(x.nome.slice(0, 1).toUpperCase())}</i>${esc(x.nome)}</span>
+        <span data-r="Contatos"><b>${x.contatos}</b><small>${x.jogadores} jogadores</small></span>
+        <span data-r="Responderam"><b>${pct(x.resp)}</b><i class="mini-barra"><i style="width:${x.resp * 100}%"></i></i></span>
+        <span data-r="Conversão"><b>${pct(x.taxa)}</b><small>${x.jogConv} depositaram</small></span>
+        <span data-r="Depositado"><b class="verde">${brl(x.valorConv)}</b><small>marcado: ${brl(x.marcado)}</small></span>
+      </div>`).join("")}
+    </div>
+    <p class="fin-nota">Conversão = jogadores contatados que depositaram até 48h depois do contato (dado do Quantum Core). "Marcado" é o valor que a atendente anotou no registro.</p>`;
 }

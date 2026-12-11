@@ -544,3 +544,41 @@ i.d { background: var(--verde); } i.s { background: var(--ambar); }
   .ph-grid > .ph-item:last-child { grid-column: 1 / -1; }
   .tab-cab { flex-direction: column; gap: 2px; }
 }
+
+/* ===== saque parado, risco e desempenho ===== */
+.alerta-card.pend.parado { background: rgba(255,69,58,.1); color: #ffb4ae; border: 1px solid rgba(255,69,58,.3); } .alerta-card.pend.parado > .ic { color: var(--vermelho2); }
+.alerta-card b.parado { display: inline-flex; align-items: center; gap: 3px; color: var(--vermelho2); }
+.alerta-card b.parado .ic { width: 13px; height: 13px; }
+.risco-card { border-radius: 12px; font-size: 13px; }
+.risco-card summary { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; list-style: none; }
+.risco-card summary::-webkit-details-marker { display: none; }
+.risco-card summary > span { flex: 1; min-width: 0; }
+.risco-card summary .ic { width: 17px; height: 17px; } .risco-card summary .ic:last-child { width: 15px; transition: transform .2s; }
+.risco-card[open] summary .ic:last-child { transform: rotate(180deg); }
+.risco-card.alto { background: rgba(255,69,58,.1); color: #ffb4ae; border: 1px solid rgba(255,69,58,.28); } .risco-card.alto summary > .ic:first-child { color: var(--vermelho2); }
+.risco-card.medio { background: rgba(245,158,11,.08); color: #fcd38a; border: 1px solid rgba(245,158,11,.2); } .risco-card.medio summary > .ic:first-child { color: var(--ambar); }
+.risco-card b { color: #fff; }
+.risco-card ul { margin: 0; padding: 0 14px 4px 38px; color: #e4d4d4; font-size: 12.5px; } .risco-card li { margin: 3px 0; }
+.risco-card small { display: block; padding: 4px 12px 10px 38px; color: var(--fraco); font-size: 11.5px; }
+.ev.parado .ic-ev, .ev.risco .ic-ev { background: rgba(255,69,58,.12); color: var(--vermelho2); }
+
+.desemp-hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.desemp-hero > div { padding: 14px; border-radius: var(--raio); background: linear-gradient(145deg, rgba(34,197,94,.1), var(--painel) 70%); border: 1px solid var(--linha); }
+.desemp-hero span { display: block; color: var(--fraco); font-size: 12px; font-weight: 600; }
+.desemp-hero b { display: block; font: 800 22px/1.2 Inter; margin: 6px 0 2px; } .desemp-hero b.verde { color: var(--verde); }
+.desemp-hero em { font-style: normal; color: var(--fraco2); font-size: 11.5px; }
+.desemp .item-lista { cursor: default; }
+.desemp-cab { display: none !important; }
+.desemp-linha { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.desemp-linha .nome { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.desemp-linha .av { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--painel3); font-style: normal; font-size: 13px; color: #d4d4d8; }
+.desemp-linha > span[data-r]::before { content: attr(data-r); display: block; color: var(--fraco); font-size: 11px; font-weight: 600; margin-bottom: 2px; }
+.desemp-linha b { display: block; font-size: 15px; } .desemp-linha b.verde { color: var(--verde); }
+.desemp-linha small { color: var(--fraco2); font-size: 11px; }
+.mini-barra { display: block; height: 4px; border-radius: 2px; background: var(--painel3); margin-top: 5px; overflow: hidden; } .mini-barra i { display: block; height: 100%; background: var(--verde); }
+@media (min-width: 760px) {
+  .desemp-cab { display: grid !important; grid-template-columns: 1.4fr 1fr 1fr 1fr 1.2fr; gap: 12px; background: var(--painel2); color: var(--fraco); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .desemp-linha { grid-template-columns: 1.4fr 1fr 1fr 1fr 1.2fr; align-items: center; }
+  .desemp-linha .nome { grid-column: auto; }
+  .desemp-linha > span[data-r]::before { display: none; }
+}

@@ -158,3 +158,56 @@ export async function financeiro(ctx, de, ate) {
   ]);
   return { fechamento: fech?.dados || null, visao: visao?.dados || null };
 }
+
+// ---------- Risco: alertas abertos do Quantum Core + sinais da classificação ----------
+const SINAIS = { caca_bonus: "Caça-bônus", pix_terceiro: "PIX de outra pessoa", pix_outra_conta: "PIX de outra pessoa", multicontas: "Contas ligadas", contas_ligadas: "Contas ligadas" };
+export const nomeSinal = (s) => SINAIS[s] || String(s).replace(/_/g, " ");
+const RISCO_POR_RODADA = 4;            // jogadores consultados por passada (rodízio)
+const SINAIS_A_CADA_MS = 30 * 60e3;    // classificação (sinais e estágio) a cada 30 min
+
+export async function atualizarRisco(carteira, retratos, anteriores, ctx, estado) {
+  const avisos = [];
+  // 1) alertas abertos, alguns jogadores por passada
+  const n = carteira.length;
+  const p0 = (estado.riscoPonteiro || 0) % Math.max(1, n);
+  const daVez = n ? [...new Set(Array.from({ length: Math.min(RISCO_POR_RODADA, n) }, (_, k) => carteira[(p0 + k) % n]))] : [];
+  estado.riscoPonteiro = n ? (p0 + daVez.length) % n : 0;
+  for (const j of daVez) {
+    try {
+      const r = await q(ctx, "alertas_risco", { jogador: j.uuid, situacao: "open", limite: 50 });
+      const itens = r?.dados?.items || [];
+      const alto = itens.filter((a) => /high|critical|alta|critic/i.test(a.severity || ""));
+      const medio = itens.filter((a) => !alto.includes(a));
+      const titulos = [...new Set([...alto, ...medio].map((a) => a.title).filter(Boolean))].slice(0, 4);
+      retratos[j.id].risco = {
+        ...(anteriores[j.id]?.risco || {}),
+        alto: alto.length, medio: medio.length, titulos,
+        altosIds: alto.map((a) => String(a.id)), em: new Date().toISOString(),
+      };
+    } catch (e) { avisos.push(`risco ${j.nome.split(" ")[0]}: ${String(e.message || e).slice(0, 120)}`); }
+  }
+  // 2) sinais (caça-bônus, PIX de outra pessoa...) e estágio, pela classificação
+  if (!estado.sinaisEm || Date.now() - new Date(estado.sinaisEm) > SINAIS_A_CADA_MS) {
+    try {
+      const faltam = new Set(carteira.map((j) => j.uuid));
+      const achados = {};
+      for (let pagina = 0; pagina < 4 && faltam.size; pagina++) {
+        const lote = itens(await q(ctx, "classificacao_jogadores", { limite: 100, pagina }));
+        for (const i of lote) if (faltam.has(i.id)) { achados[i.id] = i; faltam.delete(i.id); }
+        if (lote.length < 100) break;
+      }
+      estado.sinais = Object.fromEntries(carteira.map((j) => [j.id, {
+        sinais: (achados[j.uuid]?.sinais || []).map(nomeSinal), estagio: achados[j.uuid]?.estagio || null,
+      }]));
+      estado.sinaisEm = new Date().toISOString();
+    } catch (e) { avisos.push(`sinais: ${String(e.message || e).slice(0, 120)}`); }
+  }
+  // junta tudo no retrato (quem não foi consultado agora mantém o último)
+  for (const j of carteira) {
+    const r = retratos[j.id];
+    if (!r.risco && anteriores[j.id]?.risco) r.risco = anteriores[j.id].risco;
+    const s = estado.sinais?.[j.id];
+    if (s) { r.sinais = s.sinais; r.estagio = s.estagio; }
+  }
+  return avisos;
+}

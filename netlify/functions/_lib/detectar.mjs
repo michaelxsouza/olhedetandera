@@ -6,6 +6,9 @@ export const brl = (v) =>
 
 const LIMITE_SAQUE = () => Number(process.env.LIMITE_SAQUE || 5000);
 const LIMITE_SALDO = () => Number(process.env.SALDO_MINIMO_AVISO || 20);
+export const HORAS_PARADO = () => Number(process.env.SAQUE_PARADO_H || 2);
+export const horasParado = (p) => (p?.data ? (Date.now() - new Date(p.data)) / 3600e3 : 0);
+const fmtHoras = (h) => (h < 24 ? `${Math.floor(h)}h` : `${Math.floor(h / 24)}d ${Math.floor(h % 24)}h`);
 export const precisaAprovacao = (p) => (p.valor ?? 0) >= LIMITE_SAQUE() || !!p.motivo;
 export const ultimoDeposito = (j, v) => v?.depositos?.[0]?.data || j.base?.ultimoDeposito || null;
 export const dataCurta = (iso) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -34,6 +37,23 @@ export function detectarEventos(jogador, antes, agora) {
     } else {
       ev.push({ ...base, tipo: "pendente", valor: p.valor, titulo: `⏳ ${nome} pediu saque de ${brl(p.valor)}`, texto: `Saque pendente · #${jogador.rank} ${jogador.nome}` });
     }
+  }
+  // ⏰ saque pendente parado há mais de X horas (avisa uma vez por saque)
+  const jaAvisados = new Set(antes.parados || []);
+  agora.parados = [];
+  for (const p of agora.pendentes || []) {
+    const h = horasParado(p);
+    if (h < HORAS_PARADO()) continue;
+    agora.parados.push(p.id);
+    if (!jaAvisados.has(p.id)) {
+      ev.push({ ...base, tipo: "parado", valor: p.valor, titulo: `⏰ Saque de ${nome} parado há ${fmtHoras(h)}`, texto: `${brl(p.valor)} esperando decisão · #${jogador.rank} ${jogador.nome}` });
+    }
+  }
+  // 🛡️ alerta de risco ALTO novo no Quantum Core
+  const altosAntes = new Set(antes.risco?.altosIds || []);
+  if (antes.risco) {
+    const novosAltos = (agora.risco?.altosIds || []).filter((id) => !altosAntes.has(id));
+    if (novosAltos.length) ev.push({ ...base, tipo: "risco", titulo: `🛡️ Risco alto: ${nome}`, texto: `${(agora.risco.titulos || [])[0] || "Novo alerta no Quantum Core"} · #${jogador.rank} ${jogador.nome}` });
   }
   // perdeu o saldo todo enquanto jogava
   if (antes.online && agora.online && (antes.saldo ?? 0) >= LIMITE_SALDO() && agora.saldo != null && agora.saldo < 1) {

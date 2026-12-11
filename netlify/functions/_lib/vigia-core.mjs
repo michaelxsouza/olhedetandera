@@ -1,7 +1,7 @@
 // A varredura: olha a carteira, compara com a última vez e avisa no celular
 import { getStore } from "@netlify/blobs";
 import { lerCarteira, salvarCarteira, primeiroNome } from "./carteira.mjs";
-import { varrerCarteira, gerarTop20, ctxDa } from "./fonte-qc.mjs";
+import { varrerCarteira, gerarTop20, ctxDa, atualizarRisco } from "./fonte-qc.mjs";
 import { CASAS, CASA_PADRAO, casaDe, lerJSON, gravarJSON, semAcesso } from "./casas.mjs";
 import { detectarEventos, ultimoDeposito, brl } from "./detectar.mjs";
 import { enviarPush } from "./push.mjs";
@@ -69,6 +69,7 @@ async function vigiarCasa(casa, origem) {
     }
     const { retratos, avisos } = await varrerCarteira(carteira, estado.jogadores, ctx);
     if (avisos.some(semAcesso)) throw new Error(avisos.find(semAcesso));
+    avisos.push(...(await atualizarRisco(carteira, retratos, estado.jogadores, ctx, estado)));
 
     const eventos = [];
     for (const j of carteira) {
@@ -82,6 +83,15 @@ async function vigiarCasa(casa, origem) {
     const ids = new Set(carteira.map((j) => j.id));
     for (const k of Object.keys(estado.jogadores)) if (!ids.has(k)) delete estado.jogadores[k];
 
+    // muitos saques parados de uma vez: um aviso só
+    const parados = eventos.filter((e) => e.tipo === "parado");
+    if (parados.length > 3) {
+      const total = parados.reduce((s, e) => s + (e.valor || 0), 0);
+      for (const e of parados) eventos.splice(eventos.indexOf(e), 1);
+      eventos.push({ tipo: "parado", em: new Date().toISOString(), valor: total,
+        titulo: `⏰ ${parados.length} saques parados há mais de ${process.env.SAQUE_PARADO_H || 2}h`,
+        texto: `${brl(total)} esperando decisão na carteira` });
+    }
     eventos.push(...lembretes(carteira, estado));
     const resumo = resumoDoDia(carteira, estado, porJogadorNoDia(await lerContatos(casa).catch(() => [])));
     if (resumo) eventos.push(resumo);
