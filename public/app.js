@@ -29,8 +29,13 @@ let filtro = "todos";
 let vapid = null;
 let vistosLinha = Number(localStorage.getItem("tandera-vistos") || 0);
 
+// casa escolhida (cada casa tem carteira, eventos, contatos e financeiro próprios)
+let casaAtual = localStorage.getItem("tandera-casa") || "jogouganhou";
+let casasInfo = [];
+const SEM_CASA = /^(casas|config|inscrever|teste)/;
 async function api(rota, opts = {}) {
-  const r = await fetch(`/api/${rota}`, { ...opts, headers: { "Content-Type": "application/json", "x-senha": senha, ...(opts.headers || {}) } });
+  const caminho = SEM_CASA.test(rota) ? rota : `${rota}${rota.includes("?") ? "&" : "?"}casa=${casaAtual}`;
+  const r = await fetch(`/api/${caminho}`, { ...opts, headers: { "Content-Type": "application/json", "x-senha": senha, ...(opts.headers || {}) } });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) { sair(); throw new Error("Senha incorreta"); }
   if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
@@ -105,7 +110,9 @@ function renderCarteira() {
     html += `<div class="grupo ${p}"><h2>${I[p]}${titulo}</h2><small>${faixa} · ${doPeriodo.length}</small></div>`;
     html += doPeriodo.map(card).join("");
   }
-  $("#lista").innerHTML = html || `<div class="vazio"><img src="/icon.svg" alt="">Ninguém neste filtro agora.</div>`;
+  $("#lista").innerHTML = html || (dados.semAcesso && !dados.carteira.length
+    ? `<div class="vazio">${I.chave}<br><b>Sem acesso a esta casa ainda.</b><br>Assim que o token for cadastrado, o vigia monta sozinho o top 20 da ${esc(casaInfo().nome)}.</div>`
+    : `<div class="vazio"><img src="/icon.svg" alt="">Ninguém neste filtro agora.</div>`);
 }
 
 // 🚨 faixa fixa com saques que precisam de aprovação (some ao tocar em "Vi")
@@ -200,16 +207,21 @@ function renderStatus() {
   const s = $("#status-vigia");
   const banner = $("#banner");
   banner.hidden = true; banner.className = "banner";
-  if (dados.erro) {
-    s.style.setProperty("--cor", "var(--vermelho2)"); s.textContent = "Sem conexão com o Quantum Core";
-    banner.hidden = false; banner.classList.add("erro"); banner.textContent = "⚠️ " + dados.erro;
+  const cb = $("#casa-btn");
+  if (dados.semAcesso) {
+    cb.style.setProperty("--cor", "var(--fraco2)"); s.textContent = "sem acesso";
+    banner.hidden = false; banner.classList.add("erro");
+    banner.innerHTML = `<b>Sem acesso à ${esc(dados.casa?.nome || "casa")} no Quantum Core.</b> Cadastre o token desta casa no Netlify como <code>QC_TOKEN_${casaAtual.toUpperCase()}</code> e publique de novo.`;
+  } else if (dados.erro) {
+    cb.style.setProperty("--cor", "var(--vermelho2)"); s.textContent = "erro";
+    banner.hidden = false; banner.classList.add("erro"); banner.textContent = dados.erro;
   } else if (!dados.varridoEm) {
-    s.style.setProperty("--cor", "var(--ambar)"); s.textContent = "Aguardando a primeira varredura";
-    banner.hidden = false; banner.textContent = "Mostrando os dados do PDF de 09/12. O vigia começa a olhar ao vivo assim que o Quantum Core responder.";
+    cb.style.setProperty("--cor", "var(--ambar)"); s.textContent = "aguardando";
+    banner.hidden = false; banner.textContent = "Aguardando a primeira leitura desta casa. O vigia passa por ela em até 2 minutos.";
   } else {
     const atraso = (Date.now() - new Date(dados.varridoEm)) / 60e3;
-    s.style.setProperty("--cor", atraso < 3 ? "var(--verde)" : "var(--ambar)");
-    s.textContent = `Vigiando · última olhada ${ha(dados.varridoEm)}`;
+    cb.style.setProperty("--cor", atraso < 4 ? "var(--verde)" : "var(--ambar)");
+    s.textContent = ha(dados.varridoEm);
   }
   const f = dados.ferramentas || {};
   $("#vigia-info").innerHTML = dados.varridoEm
@@ -237,7 +249,7 @@ function marcarLinhaVista() {
 }
 
 // ---------- abas e filtros ----------
-const TITULOS = { carteira: "Carteira", linha: "Ao vivo", contatos: "Contatos", ajustes: "Ajustes" };
+const TITULOS = { casas: "Minhas casas", carteira: "Carteira", linha: "Ao vivo", financeiro: "Financeiro", contatos: "Contatos", ajustes: "Ajustes" };
 function abrirAba(nome) {
   $("#titulo-aba").textContent = TITULOS[nome] || "Tandera";
   scrollTo({ top: 0 });
@@ -246,6 +258,9 @@ function abrirAba(nome) {
   if (nome === "linha") marcarLinhaVista();
   if (nome === "ajustes") abrirEditor();
   if (nome === "contatos") carregarContatos();
+  if (nome === "casas") carregarCasas();
+  if (nome === "financeiro") carregarFinanceiro();
+  abaAtual = nome;
 }
 $$(".abas button").forEach((b) => (b.onclick = () => abrirAba(b.dataset.aba)));
 $$(".filtros button").forEach((b) => (b.onclick = () => {
@@ -255,7 +270,10 @@ $$(".filtros button").forEach((b) => (b.onclick = () => {
 }));
 
 // ---------- push ----------
-const prefs = () => Object.fromEntries($$("[data-pref]").map((i) => [i.dataset.pref, i.checked]));
+const prefs = () => ({
+  ...Object.fromEntries($$("[data-pref]").map((i) => [i.dataset.pref, i.checked])),
+  ...($$("[data-pref-casa]").length ? { casas: $$("[data-pref-casa]").filter((i) => i.checked).map((i) => i.dataset.prefCasa) } : {}),
+});
 const salvas = JSON.parse(localStorage.getItem("tandera-prefs") || "{}");
 $$("[data-pref]").forEach((i) => {
   if (salvas[i.dataset.pref] === false) i.checked = false;
@@ -307,7 +325,7 @@ $("#btn-teste").onclick = async () => {
   catch (e) { toast(e.message); }
 };
 $("#btn-varrer").onclick = async () => {
-  $("#olho").classList.add("varrendo"); toast("Olhando os 15…");
+  $("#olho").classList.add("varrendo"); toast("Olhando a carteira…");
   try { const r = await api("atualizar", { method: "POST" }); toast(r.ok ? `Pronto · ${r.eventos} novidade(s)` : r.erro); await carregar(); }
   catch (e) { toast(e.message); }
   setTimeout(() => $("#olho").classList.remove("varrendo"), 1200);
@@ -325,6 +343,8 @@ $("#link-diag").onclick = async (e) => {
 // ---------- início ----------
 async function iniciarApp() {
   $("#login").hidden = true; $("#app").hidden = false;
+  aplicarCasa();
+  carregarListaCasas();
   await carregar();
   statusPush();
   const aba = new URLSearchParams(location.search).get("aba");
@@ -360,7 +380,7 @@ function renderEditor() {
     <input data-k="nota" placeholder="Observação" value="${esc(j.nota || "")}">
     <button data-rm="${i}" title="Tirar da carteira">${I.lixo}</button>
   </div>`).join("");
-  $$("#editor [data-k]").forEach((el) => (el.oninput = () => { rascunho[+el.closest(".ed-linha").dataset.i][el.dataset.k] = el.value; }));
+  $$("#editor [data-k]").forEach((el) => (el.oninput = () => { const j = rascunho[+el.closest(".ed-linha").dataset.i]; j[el.dataset.k] = el.value; if (el.dataset.k === "mandar") j.lembrar = true; }));
   $$("#editor [data-rm]").forEach((b) => (b.onclick = () => { rascunho.splice(+b.dataset.rm, 1); renderEditor(); }));
 }
 $("#btn-add").onclick = async () => {
@@ -496,6 +516,217 @@ $("#cont-csv").onclick = () => {
   const csv = "\ufeff" + linhas.map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  a.download = `contatos-${$("#cont-de").value}_a_${$("#cont-ate").value}.csv`;
+  a.download = `contatos-${casaAtual}-${$("#cont-de").value}_a_${$("#cont-ate").value}.csv`;
   a.click();
 };
+
+// ================= Várias casas =================
+let abaAtual = "carteira";
+const casaInfo = (slug = casaAtual) => casasInfo.find((c) => c.slug === slug) || { slug, nome: dados?.casa?.nome || slug, cor: dados?.casa?.cor || "#e5252a" };
+const logoHTML = (c, cls = "") => c.logo
+  ? `<img src="${c.logo}" alt="${esc(c.nome)}" class="logo-casa ${cls}">`
+  : `<b class="logo-texto ${cls}" style="color:${c.cor}">${esc(c.nome)}</b>`;
+
+function aplicarCasa() {
+  const c = casaInfo();
+  $("#casa-nome").textContent = c.nome;
+  $("#cart-casa").textContent = c.nome;
+  document.documentElement.style.setProperty("--casa", c.cor || "#e5252a");
+  localStorage.setItem("tandera-casa", casaAtual);
+}
+
+async function carregarListaCasas() {
+  try { casasInfo = (await api("casas")).casas; aplicarCasa(); renderPrefsCasas(); } catch {}
+}
+
+async function trocarCasa(slug) {
+  if (slug === casaAtual) { $("#modal-casas").hidden = true; return; }
+  casaAtual = slug; dados = null;
+  aplicarCasa();
+  $("#modal-casas").hidden = true;
+  $("#lista").innerHTML = `<div class="vazio">Carregando ${esc(casaInfo().nome)}…</div>`;
+  await carregar();
+  if (abaAtual === "casas") abrirAba("carteira");
+  else if (abaAtual === "financeiro") carregarFinanceiro();
+  else if (abaAtual === "contatos") carregarContatos();
+  else if (abaAtual === "ajustes") abrirEditor();
+  toast(`${casaInfo().nome} ✓`);
+}
+
+// seletor de casa (folha)
+$("#casa-btn").onclick = async () => {
+  if (!casasInfo.length) await carregarListaCasas();
+  $("#lista-casas").innerHTML = casasInfo.map((c) => `
+    <button class="item-casa ${c.slug === casaAtual ? "atual" : ""}" data-trocar="${c.slug}" style="--c:${c.cor}">
+      <span class="item-casa-logo">${logoHTML(c)}</span>
+      <span class="item-casa-txt"><b>${esc(c.nome)}</b><small>${esc(c.dominio)}</small></span>
+      <span class="pill ${c.semAcesso ? "sem" : "ok"}">${c.semAcesso ? "sem acesso" : "vigiando"}</span>
+    </button>`).join("");
+  $$("[data-trocar]").forEach((b) => (b.onclick = () => trocarCasa(b.dataset.trocar)));
+  $("#modal-casas").hidden = false;
+};
+$("[data-fechar-casas]").onclick = () => ($("#modal-casas").hidden = true);
+$("#modal-casas").addEventListener("click", (e) => { if (e.target.id === "modal-casas") e.target.hidden = true; });
+$("#btn-ajustes").onclick = () => abrirAba("ajustes");
+
+// ---------- tela "Minhas casas" ----------
+async function carregarCasas() {
+  try {
+    const r = await api("casas?fin=1");
+    casasInfo = r.casas; aplicarCasa(); renderCasas(); renderPrefsCasas();
+  } catch (e) { toast(e.message); }
+}
+function renderCasas() {
+  const ativas = casasInfo.filter((c) => !c.semAcesso);
+  const soma = (k) => ativas.reduce((s, c) => s + (c.hoje?.[k] || 0), 0);
+  $("#total-casas").innerHTML = `
+    <div class="total-cab"><b>Hoje em todas as casas</b><small>${ativas.length} de ${casasInfo.length} casas conectadas</small></div>
+    <div class="resumo">
+      <div class="kpi verde">${I.deposito}<b>${brl(soma("depositos"))}</b><span>Depósitos</span></div>
+      <div class="kpi alerta">${I.saque}<b>${brl(soma("saques"))}</b><span>Saques</span></div>
+      <div class="kpi">${I.mesa}<b>${brl(soma("ggr"))}</b><span>GGR</span></div>
+      <div class="kpi ${soma("resultado") >= 0 ? "verde" : "alerta"}">${I.financeiro}<b>${brl(soma("resultado"))}</b><span>Resultado líquido</span></div>
+    </div>`;
+  $("#grade-casas").innerHTML = casasInfo.map((c) => `
+    <button class="casa-card ${c.semAcesso ? "sem" : ""} ${c.slug === casaAtual ? "atual" : ""}" data-casa="${c.slug}" style="--c:${c.cor}">
+      <div class="casa-topo">
+        <div class="casa-logo">${logoHTML(c)}</div>
+        <span class="pill ${c.semAcesso ? "sem" : "ok"}">${c.semAcesso ? "sem acesso" : `<i></i>vigiando`}</span>
+      </div>
+      <div class="casa-nome"><b>${esc(c.nome)}</b><small>${esc(c.dominio)}</small></div>
+      ${c.semAcesso
+        ? `<div class="casa-sem">${I.chave}<span>Para acompanhar, cadastre o token desta casa no Netlify como <b>QC_TOKEN_${c.slug.toUpperCase()}</b>.</span></div>`
+        : `<div class="casa-kpis">
+            <div><span>Depósitos hoje</span><b>${c.hoje ? brl(c.hoje.depositos) : "—"}</b></div>
+            <div><span>Saques hoje</span><b>${c.hoje ? brl(c.hoje.saques) : "—"}</b></div>
+            <div><span>GGR hoje</span><b>${c.hoje ? brl(c.hoje.ggr) : "—"}</b></div>
+            <div><span>Resultado</span><b class="${(c.hoje?.resultado || 0) >= 0 ? "pos" : "neg"}">${c.hoje ? brl(c.hoje.resultado) : "—"}</b></div>
+          </div>
+          <div class="casa-mini">
+            <span>${I.carteira}${c.carteira} na carteira</span>
+            <span class="${c.online ? "on" : ""}">${I.online}${c.online} online</span>
+            ${c.naMesa ? `<span class="ouro">${I.mesa}${c.naMesa} na Crystal</span>` : ""}
+            ${c.pendentes ? `<span class="amb">${I.pendente}${c.pendentes} saque(s)</span>` : ""}
+          </div>`}
+    </button>`).join("");
+  $$("[data-casa]").forEach((b) => (b.onclick = async () => { await trocarCasa(b.dataset.casa); abrirAba("carteira"); }));
+}
+
+// ---------- avisos por casa (Ajustes) ----------
+function renderPrefsCasas() {
+  const el = $("#prefs-casas");
+  if (!el || !casasInfo.length) return;
+  const salvas = JSON.parse(localStorage.getItem("tandera-prefs") || "{}").casas;
+  el.innerHTML = casasInfo.map((c) => `
+    <label class="item-lista"><span class="mini-logo" style="--c:${c.cor}">${logoHTML(c, "mini")}</span>
+      <div class="txt">${esc(c.nome)}${c.semAcesso ? "<small>sem acesso no momento</small>" : ""}</div>
+      <input type="checkbox" class="switch" data-pref-casa="${c.slug}" ${!salvas || salvas.includes(c.slug) ? "checked" : ""}></label>`).join("");
+  $$("[data-pref-casa]").forEach((i) => (i.onchange = async () => {
+    localStorage.setItem("tandera-prefs", JSON.stringify(prefs()));
+    const reg = await navigator.serviceWorker?.ready;
+    const sub = await reg?.pushManager.getSubscription();
+    if (sub) { await api("inscrever", { method: "POST", body: JSON.stringify({ sub, prefs: prefs() }) }); toast("Preferências salvas"); }
+  }));
+}
+
+// ---------- top 20 automático ----------
+$("#btn-top20").onclick = async () => {
+  toast("Buscando os maiores depositantes…");
+  try {
+    const lista = await api("top20");
+    const atuais = new Map(rascunho.map((j) => [j.uuid, j]));
+    rascunho = lista.map((j) => ({ ...j, ...(atuais.get(j.uuid) || {}) }));
+    renderEditor(); toast(`Top ${rascunho.length} carregado. Toque em Salvar carteira.`);
+  } catch (e) { toast(e.message); }
+};
+
+// ================= Financeiro =================
+let periodo = "hoje";
+const isoBR = (ms = Date.now()) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+function intervalo(p) {
+  const hoje = isoBR(), dia = 864e5;
+  if (p === "ontem") { const o = isoBR(Date.now() - dia); return [o, o]; }
+  if (p === "7d") return [isoBR(Date.now() - 6 * dia), hoje];
+  if (p === "30d") return [isoBR(Date.now() - 29 * dia), hoje];
+  if (p === "mes") return [hoje.slice(0, 8) + "01", hoje];
+  if (p === "custom") return [$("#fin-de").value || hoje, $("#fin-ate").value || hoje];
+  return [hoje, hoje];
+}
+$$("#periodos button").forEach((b) => (b.onclick = () => {
+  periodo = b.dataset.p;
+  $$("#periodos button").forEach((x) => x.classList.toggle("ativo", x === b));
+  $("#fin-datas").hidden = periodo !== "custom";
+  if (periodo === "custom" && !$("#fin-de").value) { $("#fin-de").value = isoBR(Date.now() - 6 * 864e5); $("#fin-ate").value = isoBR(); }
+  carregarFinanceiro();
+}));
+$("#fin-de").onchange = $("#fin-ate").onchange = () => carregarFinanceiro();
+
+async function carregarFinanceiro() {
+  const [de, ate] = intervalo(periodo);
+  $("#fin").innerHTML = `<div class="vazio">Carregando o financeiro da ${esc(casaInfo().nome)}…</div>`;
+  try { renderFin(await api(`financeiro?de=${de}&ate=${ate}`), de, ate); }
+  catch (e) { $("#fin").innerHTML = `<div class="vazio">${esc(e.message)}</div>`; }
+}
+
+const antDe = (x) => (x == null ? null : typeof x.anterior === "object" && x.anterior ? x.anterior.valor : x.anterior);
+function delta(v, ant, inverso = false) {
+  if (ant == null || !isFinite(ant) || ant === 0 || v == null) return "";
+  const p = ((v - ant) / Math.abs(ant)) * 100;
+  const bom = inverso ? p < 0 : p > 0;
+  return `<em class="delta ${bom ? "pos" : "neg"}">${p > 0 ? I.subir : I.descer}${Math.abs(p).toLocaleString("pt-BR", { maximumFractionDigits: p > 99 || p < -99 ? 0 : 1 })}%</em>`;
+}
+const qtd = (n) => (n == null ? "" : `${Number(n).toLocaleString("pt-BR")}`);
+
+function renderFin(r, de, ate) {
+  const f = r.fechamento || {}, v = r.visao || {};
+  const card = (ic, titulo, x, { classe = "", inverso = false, sub = "" } = {}) => `
+    <div class="fin-card ${classe}">
+      <span>${I[ic]}${titulo}</span>
+      <b>${x?.valor != null ? brl(x.valor) : "—"}</b>
+      <small>${sub}${delta(x?.valor, antDe(x), inverso)}</small>
+    </div>`;
+  const periodoTxt = de === ate ? new Date(de + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })
+    : `${new Date(de + "T12:00:00").toLocaleDateString("pt-BR")} a ${new Date(ate + "T12:00:00").toLocaleDateString("pt-BR")}`;
+  const linhas = [
+    ["Primeiro depósito (FTD)", f.depositos?.primeiroDeposito ? `${brl(f.depositos.primeiroDeposito.valor)} <small>${qtd(f.depositos.primeiroDeposito.quantidade)} jogadores</small>` : "—"],
+    ["Redepósitos", f.depositos?.redeposito ? `${brl(f.depositos.redeposito.valor)} <small>${qtd(f.depositos.redeposito.quantidade)}</small>` : "—"],
+    ["Custo de bônus", f.custoDeBonus ? brl(f.custoDeBonus.valor) : "—"],
+    ["Bônus concedido / convertido", f.bonus ? `${brl(f.bonus.concedido)} / ${brl(f.bonus.convertido)}` : "—"],
+    ["Afiliados", f.afiliados ? brl(f.afiliados.valor) : "—"],
+    ["Cadastros", f.cadastros ? qtd(f.cadastros.valor) + delta(f.cadastros.valor, antDe(f.cadastros)) : "—"],
+    ["Jogadores ativos", f.jogadoresAtivos ? qtd(f.jogadoresAtivos.valor) + delta(f.jogadoresAtivos.valor, antDe(f.jogadoresAtivos)) : "—"],
+    ["Conversão em FTD", f.conversaoEmFtd?.valor != null ? (f.conversaoEmFtd.valor * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "—"],
+  ];
+  const trend = (v.trend || []).filter((t) => t.date >= de && t.date <= ate);
+  const max = Math.max(1, ...trend.flatMap((t) => [t.deposits || 0, t.withdrawals || 0]));
+  const grafico = trend.length > 1 ? `
+    <h4 class="secao">Depósitos x saques por dia</h4>
+    <div class="cartao grafico">
+      <div class="barras">${trend.map((t) => `
+        <div class="barra-dia" title="${new Date(t.date + "T12:00:00").toLocaleDateString("pt-BR")}: depósitos ${brl(t.deposits)} · saques ${brl(t.withdrawals)}">
+          <div class="par"><i class="d" style="height:${(t.deposits / max) * 100}%"></i><i class="s" style="height:${(t.withdrawals / max) * 100}%"></i></div>
+          <small>${t.date.slice(8)}</small>
+        </div>`).join("")}</div>
+      <div class="legenda"><span><i class="d"></i>Depósitos</span><span><i class="s"></i>Saques</span></div>
+    </div>` : "";
+  const pend = v.pendingWithdrawals || [];
+  const jogos = v.topGames || [];
+  $("#fin").innerHTML = `
+    <p class="fin-periodo">${esc(casaInfo().nome)} · ${periodoTxt}${f.medidoAte ? ` · atualizado ${hora(f.medidoAte)}` : ""}</p>
+    <div class="fin-grade">
+      ${card("deposito", "Depósitos", f.depositos, { classe: "verde", sub: f.depositos ? `${qtd(f.depositos.quantidade)} depósitos ` : "" })}
+      ${card("saque", "Saques", f.saques, { classe: "alerta", inverso: true, sub: f.saques ? `${qtd(f.saques.quantidade)} saques ` : "" })}
+      ${card("carteiraDin", "Líquido de caixa", f.liquidoDeCaixa, { classe: (f.liquidoDeCaixa?.valor || 0) >= 0 ? "verde" : "neg" })}
+      ${card("mesa", "GGR", f.ggr?.total)}
+      ${card("resumo", "NGR", f.ngr)}
+      ${card("financeiro", "Resultado líquido", f.resultadoLiquido, { classe: (f.resultadoLiquido?.valor || 0) >= 0 ? "destaque" : "neg" })}
+    </div>
+    ${f.resultadoLiquido?.conta ? `<p class="fin-nota">${esc(f.resultadoLiquido.conta)}</p>` : ""}
+    ${grafico}
+    <h4 class="secao">Detalhes</h4>
+    <div class="grupo-lista">${linhas.map(([k, val]) => `<div class="item-lista linha-fin"><div class="txt">${k}</div><b>${val}</b></div>`).join("")}</div>
+    ${pend.length ? `<h4 class="secao">Saques pendentes agora</h4>
+      <div class="grupo-lista">${pend.map((p) => `<div class="item-lista linha-fin"><i class="bolha amb">${I.pendente}</i><div class="txt">${esc(p.player || "Jogador")}<small>${p.requestedAt ? ha(p.requestedAt) : ""}</small></div><b>${brl(p.amount)}</b></div>`).join("")}</div>` : ""}
+    ${jogos.length ? `<h4 class="secao">Jogos mais apostados</h4>
+      <div class="grupo-lista">${jogos.map((g, i) => `<div class="item-lista linha-fin"><i class="bolha">${i + 1}</i><div class="txt">${esc(g.name)}<small>${esc(g.provider || "")}</small></div><b>${brl(g.wagered)}</b></div>`).join("")}</div>` : ""}`;
+}

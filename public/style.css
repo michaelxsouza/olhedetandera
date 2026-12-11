@@ -353,3 +353,105 @@ button.kpi::after { content: ""; position: absolute; right: 12px; top: 16px; wid
 /* cards da mesma linha com a mesma altura; botões sempre no rodapé do card */
 .card > * { min-width: 0; }
 .card .contato-hoje { margin-top: auto; }
+
+/* ================= Várias casas ================= */
+:root { --casa: #16e24c; }
+.so-mob { display: grid; } .so-desk { display: none !important; }
+@media (min-width: 1024px) { .so-mob { display: none !important; } .so-desk { display: flex !important; } .icon-btn.so-desk { display: grid !important; } }
+.topo-acoes { display: flex; gap: 8px; }
+.topo-txt { min-width: 0; }
+.casa-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 3px; padding: 4px 10px 4px 8px; border-radius: 999px; background: var(--painel); border: 1px solid var(--linha); color: var(--texto); font-size: 13px; font-weight: 600; }
+.casa-btn .casa-cor { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--casa); box-shadow: 0 0 0 3px color-mix(in srgb, var(--casa) 25%, transparent); }
+.casa-btn .ic { width: 15px; height: 15px; color: var(--fraco); }
+.casa-btn #casa-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.casa-btn #status-vigia { margin: 0 0 0 2px; font-size: 11.5px; font-weight: 500; }
+.casa-btn #status-vigia::before { background: var(--cor, var(--fraco)); box-shadow: 0 0 6px var(--cor, transparent); }
+.banner code { background: rgba(0,0,0,.35); padding: 1px 6px; border-radius: 6px; font-size: 12px; }
+
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+.pill.ok { background: rgba(34,197,94,.12); color: #86efac; } .pill.ok i { width: 6px; height: 6px; border-radius: 50%; background: var(--verde); animation: pulso 1.6s infinite; color: var(--verde); }
+.pill.sem { background: var(--painel2); color: var(--fraco); }
+
+.logo-casa { display: block; max-height: 30px; max-width: 150px; object-fit: contain; }
+.logo-texto { font: 800 18px/1 Inter, sans-serif; letter-spacing: -.02em; text-transform: uppercase; }
+.logo-casa.mini { max-height: 18px; max-width: 70px; } .logo-texto.mini { font-size: 10px; }
+
+/* folha de escolher casa */
+.lista-casas { display: grid; gap: 6px; }
+.item-casa { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--painel2); border: 1px solid transparent; text-align: left; }
+.item-casa.atual { border-color: var(--c); box-shadow: inset 3px 0 0 var(--c); }
+.item-casa-logo { flex: none; width: 96px; display: flex; align-items: center; }
+.item-casa-txt { flex: 1; min-width: 0; } .item-casa-txt b { display: block; } .item-casa-txt small { color: var(--fraco); font-size: 12px; }
+
+/* tela Minhas casas */
+.total-casas { margin: 6px 0 6px; }
+.total-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 4px 2px 0; }
+.total-cab b { font-size: 15px; } .total-cab small { color: var(--fraco); font-size: 12px; }
+.grade-casas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 6px; }
+.casa-card { position: relative; display: flex; flex-direction: column; gap: 12px; text-align: left; padding: 16px; border-radius: 22px; color: var(--texto); overflow: hidden;
+  background: radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--c) 16%, transparent), transparent 60%), var(--painel);
+  border: 1px solid var(--linha); box-shadow: var(--sombra); transition: transform .15s, border-color .2s; }
+.casa-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); }
+.casa-card:hover { border-color: color-mix(in srgb, var(--c) 45%, transparent); }
+.casa-card:active { transform: scale(.99); }
+.casa-card.atual { border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+.casa-card.sem { background: var(--painel); } .casa-card.sem .casa-logo { filter: grayscale(.6); opacity: .7; }
+.casa-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 34px; }
+.casa-logo .logo-casa { max-height: 34px; max-width: 170px; }
+.casa-nome b { display: block; font-size: 16px; } .casa-nome small { color: var(--fraco); font-size: 12px; }
+.casa-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--linha); border-radius: 14px; overflow: hidden; }
+.casa-kpis > div { background: var(--painel2); padding: 10px 12px; }
+.casa-kpis span { display: block; color: var(--fraco); font-size: 11px; font-weight: 500; } .casa-kpis b { font-size: 15px; white-space: nowrap; }
+.casa-kpis b.pos { color: var(--verde); } .casa-kpis b.neg { color: var(--vermelho2); }
+.casa-mini { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--fraco); font-size: 12px; font-weight: 500; }
+.casa-mini span { display: inline-flex; align-items: center; gap: 5px; } .casa-mini .ic { width: 14px; height: 14px; }
+.casa-mini .on { color: var(--verde); } .casa-mini .ouro { color: var(--ouro); } .casa-mini .amb { color: var(--ambar); }
+.casa-sem { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 14px; background: var(--painel2); color: var(--fraco); font-size: 12.5px; }
+.casa-sem .ic { color: var(--ambar); margin-top: 1px; } .casa-sem b { color: var(--texto); font-family: ui-monospace, monospace; font-size: 11.5px; }
+.mini-logo { flex: none; width: 74px; display: flex; align-items: center; }
+
+/* financeiro */
+.periodos { display: flex; gap: 8px; overflow-x: auto; margin: 6px -16px 8px; padding: 2px 16px 6px; scrollbar-width: none; }
+.periodos::-webkit-scrollbar { display: none; }
+.periodos button { flex: none; padding: 8px 14px; border-radius: 999px; background: var(--painel); border: 1px solid var(--linha); color: var(--fraco); font-size: 13px; font-weight: 600; }
+.periodos button.ativo { background: var(--texto); color: #0b0b0d; border-color: var(--texto); }
+.fin-periodo { color: var(--fraco); font-size: 12.5px; margin: 4px 2px 10px; text-transform: none; }
+.fin-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fin-card { padding: 14px; border-radius: var(--raio); background: var(--painel); border: 1px solid var(--linha); box-shadow: var(--sombra); min-width: 0; }
+.fin-card span { display: flex; align-items: center; gap: 6px; color: var(--fraco); font-size: 12px; font-weight: 600; }
+.fin-card span .ic { width: 15px; height: 15px; }
+.fin-card b { display: block; font: 800 20px/1.2 Inter; letter-spacing: -.02em; margin: 6px 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fin-card small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--fraco2); font-size: 11.5px; }
+.fin-card.verde b { color: var(--verde); } .fin-card.alerta b { color: var(--ambar); } .fin-card.neg b { color: var(--vermelho2); }
+.fin-card.destaque { background: linear-gradient(145deg, color-mix(in srgb, var(--verde) 14%, var(--painel)), var(--painel)); border-color: rgba(34,197,94,.3); } .fin-card.destaque b { color: var(--verde); }
+.delta { display: inline-flex; align-items: center; gap: 3px; font-style: normal; font-weight: 700; font-size: 11px; padding: 1px 6px; border-radius: 999px; }
+.delta .ic { width: 12px; height: 12px; }
+.delta.pos { background: rgba(34,197,94,.12); color: #86efac; } .delta.neg { background: rgba(255,69,58,.12); color: #ffb4ae; }
+.fin-nota { color: var(--fraco2); font-size: 11.5px; margin: 8px 2px 0; }
+.linha-fin { cursor: default; } .linha-fin > b { font-size: 14px; text-align: right; white-space: nowrap; } .linha-fin > b small { display: block; color: var(--fraco2); font-weight: 500; font-size: 11px; }
+.linha-fin .delta { margin-left: 6px; }
+.bolha.amb { background: rgba(245,158,11,.12); color: var(--ambar); }
+.linha-fin .bolha { font-weight: 700; font-size: 13px; color: var(--fraco); background: var(--painel2); font-style: normal; }
+.linha-fin .bolha .ic { width: 16px; height: 16px; }
+.grafico { padding: 14px 10px 10px; }
+.barras { display: flex; align-items: flex-end; gap: 4px; height: 160px; }
+.barra-dia { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.barra-dia .par { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+.barra-dia .par i { width: 42%; max-width: 14px; border-radius: 4px 4px 1px 1px; min-height: 2px; }
+.barra-dia small { color: var(--fraco2); font-size: 10px; }
+i.d { background: var(--verde); } i.s { background: var(--ambar); }
+.legenda { display: flex; gap: 14px; justify-content: center; margin-top: 10px; color: var(--fraco); font-size: 12px; }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; } .legenda i { width: 10px; height: 10px; border-radius: 3px; }
+
+@media (min-width: 640px) { .fin-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); } .casa-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1024px) {
+  .grade-casas { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
+  .casa-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .periodos { margin: 6px 0 8px; padding: 2px 0 6px; }
+  #aba-financeiro, #aba-casas { max-width: 1240px; }
+  #aba-financeiro { max-width: 980px; }
+}
+@media (max-width: 1023px) { .abas button span { font-size: 10.5px; } }
+
+.item-casa-logo { overflow: hidden; } .item-casa-logo .logo-casa { max-width: 96px; max-height: 26px; } .item-casa-logo .logo-texto { font-size: 13px; line-height: 1.05; }
+.casa-logo .logo-texto { font-size: 17px; }

@@ -31,9 +31,12 @@ export async function enviarPush(eventos) {
     const prefs = ins.prefs || {};
     for (const e of eventos) {
       if (prefs[e.tipo] === false) continue;
+      // casas escolhidas neste aparelho (sem escolha = todas)
+      if (e.casa && Array.isArray(prefs.casas) && !prefs.casas.includes(e.casa)) continue;
       try {
         await webpush.sendNotification(ins.sub, JSON.stringify({
-          titulo: e.titulo, texto: e.texto, tipo: e.tipo, tag: `${e.jogadorId || "x"}-${e.tipo}-${Date.now()}`,
+          titulo: e.casaNome ? `${e.titulo} · ${e.casaNome}` : e.titulo, texto: e.texto, tipo: e.tipo, casa: e.casa || null,
+          tag: `${e.casa || "x"}-${e.jogadorId || "x"}-${e.tipo}-${Date.now()}`,
         }), { TTL: 600, urgency: "high" });
         enviados++;
       } catch (err) {

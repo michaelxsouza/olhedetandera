@@ -1,7 +1,8 @@
 // A varredura: olha a carteira, compara com a última vez e avisa no celular
 import { getStore } from "@netlify/blobs";
-import { lerCarteira, primeiroNome } from "./carteira.mjs";
-import { varrerCarteira } from "./fonte-qc.mjs";
+import { lerCarteira, salvarCarteira, primeiroNome } from "./carteira.mjs";
+import { varrerCarteira, gerarTop20, ctxDa } from "./fonte-qc.mjs";
+import { CASAS, CASA_PADRAO, casaDe, lerJSON, gravarJSON, semAcesso } from "./casas.mjs";
 import { detectarEventos, ultimoDeposito, brl } from "./detectar.mjs";
 import { enviarPush } from "./push.mjs";
 import { lerContatos, porJogadorNoDia } from "./contatos.mjs";
@@ -23,15 +24,52 @@ const haDias = (iso) => {
   return h < 24 ? `há ${Math.max(1, Math.round(h))}h` : `há ${Math.round(h / 24)} dia(s)`;
 };
 
-export async function rodarVigia({ origem = "agenda" } = {}) {
+const ORCAMENTO_MS = 20000;            // o Netlify corta a função agendada em 30s
+const RECHECAR_SEM_ACESSO_MS = 30 * 60e3;
+
+// Uma passada do vigia. Sem "casas", percorre todas em rodízio dentro do tempo disponível.
+export async function rodarVigia({ origem = "agenda", casas = null } = {}) {
   const inicio = Date.now();
-  const estado = (await loja().get("estado", { type: "json" })) || { jogadores: {} };
+  const ctrl = (await loja().get("vigia-ctrl", { type: "json" }).catch(() => null)) || { ponteiro: 0 };
+  let ordem;
+  if (casas) ordem = casas;
+  else {
+    // Jogou Ganhou sempre primeiro; as outras em rodízio
+    const outras = CASAS.map((c) => c.slug).filter((s) => s !== CASA_PADRAO);
+    const p = ctrl.ponteiro % outras.length;
+    ordem = [CASA_PADRAO, ...outras.slice(p), ...outras.slice(0, p)];
+  }
+  const resultados = {};
+  let feitas = 0;
+  for (const casa of ordem) {
+    if (!casas && Date.now() - inicio > ORCAMENTO_MS) break;
+    resultados[casa] = await vigiarCasa(casa, origem);
+    if (casa !== CASA_PADRAO) feitas++;
+  }
+  if (!casas) { ctrl.ponteiro = (ctrl.ponteiro + Math.max(1, feitas)) % 1e6; await loja().setJSON("vigia-ctrl", ctrl); }
+  return { ok: true, duracaoMs: Date.now() - inicio, casas: resultados };
+}
+
+async function vigiarCasa(casa, origem) {
+  const inicio = Date.now();
+  const info = casaDe(casa);
+  const estado = (await lerJSON(loja(), "estado", casa)) || { jogadores: {} };
   estado.jogadores ||= {};
   estado.enviados ||= {};
 
+  // casa sem acesso: tenta de novo só de tempos em tempos
+  if (estado.semAcesso && Date.now() - new Date(estado.varridoEm || 0) < RECHECAR_SEM_ACESSO_MS) return { ok: false, semAcesso: true };
+
+  const ctx = ctxDa(casa);
   try {
-    const carteira = await lerCarteira();
-    const { retratos, avisos } = await varrerCarteira(carteira, estado.jogadores);
+    if (!ctx.token) throw new Error("Falta o token do Quantum Core desta casa no Netlify");
+    let carteira = await lerCarteira(casa);
+    if (!carteira.length) {
+      carteira = await salvarCarteira(await gerarTop20(ctx), casa); // primeira vez: top 20 automático
+    }
+    const { retratos, avisos } = await varrerCarteira(carteira, estado.jogadores, ctx);
+    if (avisos.some(semAcesso)) throw new Error(avisos.find(semAcesso));
+
     const eventos = [];
     for (const j of carteira) {
       const antes = estado.jogadores[j.id];
@@ -40,34 +78,39 @@ export async function rodarVigia({ origem = "agenda" } = {}) {
       agora.versao = VERSAO;
       estado.jogadores[j.id] = agora;
     }
+    // tira quem saiu da carteira
+    const ids = new Set(carteira.map((j) => j.id));
+    for (const k of Object.keys(estado.jogadores)) if (!ids.has(k)) delete estado.jogadores[k];
 
     eventos.push(...lembretes(carteira, estado));
-    const resumo = resumoDoDia(carteira, estado, porJogadorNoDia(await lerContatos().catch(() => [])));
+    const resumo = resumoDoDia(carteira, estado, porJogadorNoDia(await lerContatos(casa).catch(() => [])));
     if (resumo) eventos.push(resumo);
+    for (const ev of eventos) { ev.casa = casa; ev.casaNome = info.nome; }
 
-    // limpa marcas de envio de outros dias
     const hoje = agoraBR().dia;
     for (const k of Object.keys(estado.enviados)) if (!k.startsWith(hoje)) delete estado.enviados[k];
 
     estado.ferramentas = { depositos: "listar_depositos", saques: "listar_saques", fichas: "bonus_e_giros + extrato", sessao: "jogadores_online" };
     estado.avisos = avisos.slice(0, 20);
     estado.erro = null;
+    estado.semAcesso = false;
     estado.varridoEm = new Date().toISOString();
     estado.duracaoMs = Date.now() - inicio;
     estado.origem = origem;
-    await loja().setJSON("estado", estado);
+    await gravarJSON(loja(), "estado", casa, estado);
 
     if (eventos.length) {
-      const lista = (await loja().get("eventos", { type: "json" })) || [];
-      await loja().setJSON("eventos", [...[...eventos].reverse(), ...lista].slice(0, MAX_EVENTOS));
-      try { await enviarPush(eventos); } catch (e) { console.error(e); }
+      const lista = (await lerJSON(loja(), "eventos", casa)) || [];
+      await gravarJSON(loja(), "eventos", casa, [...[...eventos].reverse(), ...lista].slice(0, MAX_EVENTOS));
+      try { await enviarPush(eventos); } catch (err) { console.error(err); }
     }
-    return { ok: true, eventos: eventos.length, duracaoMs: estado.duracaoMs, avisos };
-  } catch (e) {
-    estado.erro = String(e.message || e);
+    return { ok: true, eventos: eventos.length, duracaoMs: estado.duracaoMs };
+  } catch (err) {
+    estado.erro = String(err.message || err);
+    estado.semAcesso = semAcesso(estado.erro);
     estado.varridoEm = new Date().toISOString();
-    await loja().setJSON("estado", estado);
-    return { ok: false, erro: estado.erro };
+    await gravarJSON(loja(), "estado", casa, estado);
+    return { ok: false, erro: estado.erro, semAcesso: estado.semAcesso };
   }
 }
 
@@ -77,7 +120,7 @@ function lembretes(carteira, estado) {
   if (minuto > 10) return []; // janela dos primeiros 10 min da hora
   const ev = [];
   for (const j of carteira) {
-    if (parseInt(j.mandar) !== hora) continue;
+    if (j.lembrar === false || parseInt(j.mandar) !== hora) continue;
     const chave = `${dia}:lembrete:${j.id}`;
     if (estado.enviados[chave]) continue;
     estado.enviados[chave] = true;

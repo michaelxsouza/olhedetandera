@@ -58,26 +58,52 @@
   <main id="app" hidden>
     <nav class="abas" aria-label="Navegação">
       <div class="nav-marca"><img src="/icon.svg" alt=""><b>Tandera</b></div>
+      <button data-aba="casas"><i data-ic="casas"></i><span>Casas</span></button>
       <button data-aba="carteira" class="ativa"><i data-ic="carteira"></i><span>Carteira</span></button>
       <button data-aba="linha"><i data-ic="aovivo"></i><span>Ao vivo</span><em id="badge-linha" hidden></em></button>
+      <button data-aba="financeiro"><i data-ic="financeiro"></i><span>Financeiro</span></button>
       <button data-aba="contatos"><i data-ic="contatos"></i><span>Contatos</span></button>
-      <button data-aba="ajustes"><i data-ic="ajustes"></i><span>Ajustes</span></button>
+      <button data-aba="ajustes" class="so-desk"><i data-ic="ajustes"></i><span>Ajustes</span></button>
     </nav>
 
     <div class="conteudo">
       <header class="topo">
         <div class="marca">
           <img src="/icon.svg" alt="" class="olho" id="olho">
-          <div>
+          <div class="topo-txt">
             <h1 id="titulo-aba">Carteira</h1>
-            <small id="status-vigia">Carregando…</small>
+            <button id="casa-btn" class="casa-btn" type="button"><i class="casa-cor"></i><span id="casa-nome">Jogou Ganhou</span><i data-ic="abaixo"></i><small id="status-vigia">…</small></button>
           </div>
         </div>
-        <button id="btn-sino" class="icon-btn" title="Notificações" data-ic="sino"></button>
+        <div class="topo-acoes">
+          <button id="btn-sino" class="icon-btn so-desk" title="Notificações" data-ic="sino"></button>
+          <button id="btn-ajustes" class="icon-btn so-mob" title="Ajustes" data-ic="ajustes"></button>
+        </div>
       </header>
 
       <div id="banner" class="banner" hidden></div>
       <div id="aprovacoes" class="aprovacoes" hidden></div>
+
+      <section id="aba-casas" class="aba" hidden>
+        <div class="total-casas" id="total-casas"></div>
+        <div class="grade-casas" id="grade-casas"><div class="vazio">Carregando suas casas…</div></div>
+      </section>
+
+      <section id="aba-financeiro" class="aba" hidden>
+        <div class="periodos" id="periodos">
+          <button data-p="hoje" class="ativo">Hoje</button>
+          <button data-p="ontem">Ontem</button>
+          <button data-p="7d">7 dias</button>
+          <button data-p="mes">Este mês</button>
+          <button data-p="30d">30 dias</button>
+          <button data-p="custom">Escolher</button>
+        </div>
+        <div class="cont-topo" id="fin-datas" hidden>
+          <label class="data"><span>De</span><input type="date" id="fin-de"></label>
+          <label class="data"><span>Até</span><input type="date" id="fin-ate"></label>
+        </div>
+        <div id="fin"><div class="vazio">Carregando o financeiro…</div></div>
+      </section>
 
       <section id="aba-carteira" class="aba">
         <div class="resumo">
@@ -139,6 +165,9 @@
           <p>No Safari, toque em <b>Compartilhar → Adicionar à Tela de Início</b>, abra o Tandera pelo ícone e só então toque em “Ativar neste aparelho”. No Android funciona direto no Chrome.</p>
         </details>
 
+        <h4 class="secao">Avisar destas casas</h4>
+        <div class="grupo-lista" id="prefs-casas"></div>
+
         <h4 class="secao">Mensagem do WhatsApp</h4>
         <div class="cartao">
           <p class="sub">Use {saudacao} e {nome}. Vale para o botão do WhatsApp de todos os cards.</p>
@@ -146,9 +175,10 @@
           <div class="botoes"><button id="btn-msg" class="btn btn-primario">Salvar mensagem</button></div>
         </div>
 
-        <h4 class="secao">Carteira · <span id="cart-qtd">0</span> jogadores</h4>
+        <h4 class="secao">Carteira da <span id="cart-casa">casa</span> · <span id="cart-qtd">0</span> jogadores</h4>
         <div class="cartao">
-          <p class="sub">Edite período, horário de chamar e telefone. Para adicionar, cole o id completo do jogador (do painel Quantum).</p>
+          <p class="sub">Edite período, horário de chamar e telefone. Para adicionar, cole o id completo do jogador (do painel Quantum). Ou monte a lista com os maiores depositantes da casa.</p>
+          <div class="botoes" style="margin:0 0 4px"><button id="btn-top20" class="btn" data-ic="subir">Usar top 20 automático</button></div>
           <div id="editor"></div>
           <div class="add">
             <input id="novo-id" placeholder="Id completo do jogador (36 caracteres)">
@@ -172,6 +202,14 @@
       </section>
     </div>
   </main>
+
+  <!-- Trocar de casa -->
+  <div id="modal-casas" class="modal" hidden>
+    <div class="folha">
+      <div class="folha-cab"><div><small>Escolha a casa</small><b>Minhas casas</b></div><button type="button" class="fechar" data-fechar-casas>✕</button></div>
+      <div id="lista-casas" class="lista-casas"></div>
+    </div>
+  </div>
 
   <!-- Registrar contato -->
   <div id="modal-contato" class="modal" hidden>

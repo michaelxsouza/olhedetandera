@@ -4,18 +4,21 @@
 //   listar_depositos  → depósitos pagos de ontem e hoje
 //   listar_saques     → saques de ontem e hoje (pendentes e pagos)
 //   extrato_jogador (tipo bonus) → bônus/fichas; 3 jogadores por minuto (os 15 a cada 5 min)
-import { chamar, SITE } from "./qc.mjs";
+import { chamar } from "./qc.mjs";
+import { CASA_PADRAO, tokenDa } from "./casas.mjs";
 
 const diaBR = (offsetDias = 0) =>
   new Date(Date.now() - offsetDias * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-const comCasa = (args) => ({ casa: SITE(), ...args });
+// contexto da casa: { casa: "jogouganhou", token: "..." }
+export const ctxDa = (casa = CASA_PADRAO) => ({ casa, token: tokenDa(casa) });
+const q = (ctx, ferramenta, args) => chamar(ferramenta, { casa: ctx.casa, ...args }, ctx.token);
 const itens = (r) => r?.dados?.itens || r?.dados?.rows || [];
 const espera = (ms) => new Promise((s) => setTimeout(s, ms));
 
-async function paginar(ferramenta, args, maxPaginas = 4) {
+async function paginar(ctx, ferramenta, args, maxPaginas = 4) {
   const todos = [];
   for (let pagina = 0; pagina < maxPaginas; pagina++) {
-    const r = await chamar(ferramenta, comCasa({ ...args, pagina, limite: 100 }));
+    const r = await q(ctx, ferramenta, { ...args, pagina, limite: 100 });
     const lote = itens(r);
     todos.push(...lote);
     if (lote.length < 100) break;
@@ -27,28 +30,28 @@ async function paginar(ferramenta, args, maxPaginas = 4) {
 const RUIM = /refused|failed|cancel|expired|refunded/i;
 const POR_MINUTO_BONUS = 3;
 
-export async function varrerCarteira(carteira, anteriores = {}) {
+export async function varrerCarteira(carteira, anteriores = {}, ctx = ctxDa()) {
   const avisos = [];
   const tentar = async (nome, fn) => {
     try { return await fn(); } catch (e) { avisos.push(`${nome}: ${String(e.message || e).slice(0, 160)}`); return null; }
   };
 
-  const online = await tentar("jogadores_online", async () => itens(await chamar("jogadores_online", comCasa({ limite: 200 }))));
-  const deps = await tentar("listar_depositos", () => paginar("listar_depositos", { situacao: "paid", de: diaBR(1), ate: diaBR() }));
-  const saqs = await tentar("listar_saques", () => paginar("listar_saques", { situacao: "todas", de: diaBR(1), ate: diaBR() }));
+  const online = await tentar("jogadores_online", async () => itens(await q(ctx, "jogadores_online", { limite: 200 })));
+  const deps = await tentar("listar_depositos", () => paginar(ctx, "listar_depositos", { situacao: "paid", de: diaBR(1), ate: diaBR() }));
+  const saqs = await tentar("listar_saques", () => paginar(ctx, "listar_saques", { situacao: "todas", de: diaBR(1), ate: diaBR() }));
 
   // Fichas Douradas: campanha de giros grátis (System360), uma chamada para a casa toda
   const campanha = process.env.QC_CAMPANHA_FICHAS || "Fichas Dourad";
   const giros = await tentar("bonus_e_giros", async () =>
-    (await chamar("bonus_e_giros", comCasa({ campanha, de: diaBR(14), ate: diaBR(), limite: 100 })))?.dados?.giros || null);
+    (await q(ctx, "bonus_e_giros", { campanha, de: diaBR(14), ate: diaBR(), limite: 100 }))?.dados?.giros || null);
 
   // bônus: alguns jogadores por minuto, em rodízio
   const minuto = Math.floor(Date.now() / 60e3);
-  const inicio = (minuto * POR_MINUTO_BONUS) % carteira.length;
-  const daVez = Array.from({ length: POR_MINUTO_BONUS }, (_, k) => carteira[(inicio + k) % carteira.length]);
+  const inicio = (minuto * POR_MINUTO_BONUS) % Math.max(1, carteira.length);
+  const daVez = carteira.length ? [...new Set(Array.from({ length: Math.min(POR_MINUTO_BONUS, carteira.length) }, (_, k) => carteira[(inicio + k) % carteira.length]))] : [];
   const bonus = {};
   for (const j of daVez) {
-    const r = await tentar(`bônus de ${j.nome.split(" ")[0]}`, () => chamar("extrato_jogador", comCasa({ jogadorId: j.uuid, tipo: "bonus" })));
+    const r = await tentar(`bônus de ${j.nome.split(" ")[0]}`, () => q(ctx, "extrato_jogador", { jogadorId: j.uuid, tipo: "bonus" }));
     if (r) bonus[j.id] = itens(r);
   }
 
@@ -134,4 +137,24 @@ function somar(o, re, p = 0) {
   return s;
 }
 
-export const chamarLivre = (ferramenta, args = {}) => chamar(ferramenta, comCasa(args));
+export const chamarLivre = (ferramenta, args = {}, ctx = ctxDa()) => q(ctx, ferramenta, args);
+
+// Top 20 da casa: os jogadores mais valiosos pelo total depositado
+export async function gerarTop20(ctx, limite = 20) {
+  const r = await q(ctx, "classificacao_jogadores", { limite, pagina: 0 });
+  return itens(r).slice(0, limite).map((i) => ({
+    uuid: i.id, id: String(i.id).slice(0, 8), nome: i.nome || i.jogador || "Jogador",
+    periodo: "tarde", mandar: "14h", lembrar: false,
+    base: { depositado: i.totalDepositado || 0, depositos: i.depositos || 0, ultimoDeposito: null },
+    estagio: i.estagio || null, faixa: i.faixaDeValor || null,
+  }));
+}
+
+// Financeiro do período (fechamento + visão geral com gráfico e saques pendentes)
+export async function financeiro(ctx, de, ate) {
+  const [fech, visao] = await Promise.all([
+    q(ctx, "fechamento_periodo", { de, ate }),
+    q(ctx, "visao_geral", { de, ate }).catch(() => null),
+  ]);
+  return { fechamento: fech?.dados || null, visao: visao?.dados || null };
+}

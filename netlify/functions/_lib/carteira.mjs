@@ -54,19 +54,22 @@ for (const j of CARTEIRA) j.uuid = UUIDS.find((u) => u.startsWith(j.id));
 
 export const primeiroNome = (nome) => nome.split(" ")[0];
 
-// ---------- carteira editável (guardada no Netlify Blobs) ----------
-// A lista acima é a carteira inicial (PDF de 09/12). Depois de salvar pelo painel,
-// vale a que está guardada.
+// ---------- carteira editável, uma por casa (guardada no Netlify Blobs) ----------
+// Jogou Ganhou começa com a lista acima (PDF de 09/12). As outras casas começam
+// com o top 20 automático do Quantum Core, gerado pelo vigia na primeira leitura.
+import { CASA_PADRAO, lerJSON, gravarJSON } from "./casas.mjs";
 const loja = () => getStore({ name: "olho", consistency: "strong" });
 
-export async function lerCarteira() {
-  const salva = await loja().get("carteira", { type: "json" }).catch(() => null);
-  return Array.isArray(salva) && salva.length ? salva : CARTEIRA;
+export async function lerCarteira(casa = CASA_PADRAO) {
+  const salva = await lerJSON(loja(), "carteira", casa);
+  if (Array.isArray(salva) && salva.length) return salva;
+  return casa === CASA_PADRAO ? CARTEIRA : [];
 }
 
-export async function salvarCarteira(lista) {
+export async function salvarCarteira(lista, casa = CASA_PADRAO) {
   const limpa = lista
     .filter((j) => /^[0-9a-f-]{36}$/i.test(j.uuid || ""))
+    .slice(0, 50)
     .map((j, i) => ({
       rank: i + 1,
       uuid: j.uuid.toLowerCase(),
@@ -77,7 +80,10 @@ export async function salvarCarteira(lista) {
       telefone: String(j.telefone || "").replace(/\D/g, "").slice(0, 13) || null,
       nota: String(j.nota || "").slice(0, 200) || null,
       base: j.base || { depositado: 0, depositos: 0, sacado: 0, saques: 0, ultimoDeposito: null },
+      ...(j.lembrar === false ? { lembrar: false } : {}),
+      ...(j.estagio ? { estagio: j.estagio } : {}),
+      ...(j.faixa ? { faixa: j.faixa } : {}),
     }));
-  await loja().setJSON("carteira", limpa);
+  await gravarJSON(loja(), "carteira", casa, limpa);
   return limpa;
 }
