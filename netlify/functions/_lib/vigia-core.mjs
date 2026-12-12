@@ -75,7 +75,7 @@ async function vigiarCasa(casa, origem) {
     for (const j of carteira) {
       const antes = estado.jogadores[j.id];
       const agora = retratos[j.id];
-      if (antes && antes.versao === VERSAO) eventos.push(...detectarEventos(j, antes, agora));
+      if (antes && antes.versao === VERSAO) eventos.push(...detectarEventos(j, antes, agora, info.nome));
       agora.versao = VERSAO;
       estado.jogadores[j.id] = agora;
     }

@@ -13,7 +13,7 @@ export const precisaAprovacao = (p) => (p.valor ?? 0) >= LIMITE_SAQUE() || !!p.m
 export const ultimoDeposito = (j, v) => v?.depositos?.[0]?.data || j.base?.ultimoDeposito || null;
 export const dataCurta = (iso) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-export function detectarEventos(jogador, antes, agora) {
+export function detectarEventos(jogador, antes, agora, casaNome = "casa") {
   const ev = [];
   if (!antes || !agora) return ev;
   const nome = primeiroNome(jogador.nome);
@@ -21,7 +21,7 @@ export function detectarEventos(jogador, antes, agora) {
   const novos = (a = [], b = []) => { const ids = new Set(a.map((x) => x.id)); return b.filter((x) => !ids.has(x.id)); };
 
   if (!antes.online && agora.online) {
-    ev.push({ ...base, tipo: "online", titulo: `🟢 ${nome} está online`, texto: `#${jogador.rank} ${jogador.nome} entrou na Jogou Ganhou` });
+    ev.push({ ...base, tipo: "online", titulo: `🟢 ${nome} está online`, texto: `#${jogador.rank} ${jogador.nome} entrou na ${casaNome}` });
   }
   // mesa das Fichas Douradas (padrão: Crystal Roulette)
   const mesa = new RegExp(process.env.MESA_ALVO || "crystal roulette", "i");

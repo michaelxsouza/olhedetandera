@@ -145,12 +145,13 @@ function renderAprovacoes(lista) {
 }
 
 // 💬 WhatsApp com mensagem pronta
-const MSG_PADRAO = "{saudacao}, {nome}! Tudo bem? 😊 Aqui é da Jogou Ganhou. Passando pra saber como você está e lembrar que estou por aqui pra qualquer coisa!";
+const MSG_PADRAO = "{saudacao}, {nome}! Tudo bem? 😊 Aqui é da {casa}. Passando pra saber como você está e lembrar que estou por aqui pra qualquer coisa!";
 function linkWhats(j) {
   const h = new Date().getHours();
   const saudacao = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
   const msg = (localStorage.getItem("tandera-msg") || MSG_PADRAO)
-    .replaceAll("{saudacao}", saudacao).replaceAll("{nome}", j.nome.split(" ")[0]);
+    .replaceAll("{saudacao}", saudacao).replaceAll("{nome}", j.nome.split(" ")[0])
+    .replaceAll("{casa}", casaInfo().nome).replaceAll("Jogou Ganhou", casaInfo().nome);
   let tel = String(j.telefone || "").replace(/\D/g, "");
   if (tel && tel.length <= 11) tel = "55" + tel;
   return `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`;
@@ -227,7 +228,7 @@ const ICONE = { parado: "⏰", risco: "🛡️", aprovacao: "🚨", saldo: "🪫
 function renderLinha() {
   const ev = dados.eventos || [];
   if (!ev.length) {
-    $("#linha").innerHTML = `<div class="vazio"><img src="/icon.svg" alt="">Nada ainda. Assim que um dos 15 entrar, depositar, sacar ou usar fichas, aparece aqui.</div>`;
+    $("#linha").innerHTML = `<div class="vazio"><img src="/icon.svg" alt="">Nada ainda. Assim que alguém da carteira da ${esc(casaInfo().nome)} entrar, depositar, sacar ou usar fichas, aparece aqui.</div>`;
     return;
   }
   let html = "", diaAtual = "";

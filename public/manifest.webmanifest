@@ -1,7 +1,7 @@
 {
   "name": "Olho de Tandera",
   "short_name": "Tandera",
-  "description": "Vigia da carteira VIP da Jogou Ganhou",
+  "description": "Vigia da carteira VIP das casas",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
