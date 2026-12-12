@@ -738,3 +738,28 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .tj-acoes { display: flex; gap: 6px; justify-content: flex-end; }
 .btn-ic { width: 38px; height: 36px; padding: 0; }
 .btn-ic .ic { width: 17px; height: 17px; }
+
+/* ================= Parte 4: busca e atualização ao vivo ================= */
+
+/* busca na Carteira */
+.barra-cart { flex-wrap: wrap; }
+.busca { order: -1; flex: 1 1 100%; display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 40px; border-radius: 12px; background: var(--painel); border: 1px solid var(--linha); color: var(--fraco); transition: border-color .2s; }
+.busca:focus-within { border-color: rgba(255,69,58,.6); }
+.busca i[data-ic] { display: grid; } .busca .ic { width: 17px; height: 17px; }
+.busca input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: 0; color: var(--texto); font: inherit; font-size: 14px; }
+.busca input:focus-visible { box-shadow: none; border: 0 !important; }
+.busca input::placeholder { color: var(--fraco2); }
+.busca input::-webkit-search-cancel-button { filter: invert(.6); cursor: pointer; }
+@media (min-width: 1024px) {
+  .barra-cart { flex-wrap: nowrap; }
+  .busca { order: 0; flex: 0 0 260px; height: 38px; }
+}
+
+/* atualização: o ponto de status pisca a cada leitura e o jogador que mudou ganha destaque */
+.casa-btn.pulsou #status-vigia::before { animation: leitura .9s ease-out; }
+@keyframes leitura { 0% { transform: scale(1); } 40% { transform: scale(1.8); } 100% { transform: scale(1); } }
+.card.mudou { animation: mudou 2.6s ease-out; }
+@keyframes mudou { 0%, 35% { outline: 2px solid rgba(34,197,94,.8); outline-offset: 2px; } 100% { outline: 2px solid rgba(34,197,94,0); outline-offset: 2px; } }
+.tj-jog.mudou { animation: mudou-linha 2.6s ease-out; }
+@keyframes mudou-linha { 0%, 35% { background: rgba(34,197,94,.14); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .card.mudou, .tj-jog.mudou, .casa-btn.pulsou #status-vigia::before { animation: none; } }

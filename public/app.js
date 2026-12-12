@@ -25,6 +25,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 
 let senha = localStorage.getItem("tandera-senha") || "";
 let dados = null;
+let busca = "";            // texto da busca da Carteira (já normalizado)
+let mudados = new Set();   // jogadores que mudaram na última atualização
 let filtro = "todos";
 let vapid = null;
 let vistosLinha = Number(localStorage.getItem("tandera-vistos") || 0);
@@ -71,6 +73,10 @@ $("#form-login").addEventListener("submit", async (e) => {
 $("#btn-sair").onclick = sair;
 
 // ---------- montagem ----------
+const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// o que conta como "mudou": entrou/saiu, mesa, depósito, saque, pendente, fichas
+const assinatura = (j) => { const x = jogadorVivo(j); return [x.online, x.naMesa, x.depHoje, x.pend.length, x.ultDep?.data, x.ultSaq?.data, x.fichas[0]?.data].join("|"); };
+
 function jogadorVivo(j) {
   const v = j.ao_vivo;
   const ultDep = v?.depositos?.[0] || (j.base.ultimoDeposito ? { data: j.base.ultimoDeposito, valor: null } : null);
@@ -98,9 +104,10 @@ function renderCarteira() {
   $("#k-mesa").textContent = lista.filter((o) => o.x.naMesa).length;
   renderAprovacoes(lista);
 
-  const passa = (o) => filtro === "todos" || (filtro === "online" && o.x.online) || (filtro === "mesa" && o.x.naMesa) ||
+  const passaFiltro = (o) => filtro === "todos" || (filtro === "online" && o.x.online) || (filtro === "mesa" && o.x.naMesa) ||
     (filtro === "pendente" && o.x.pend.length) || (filtro === "reativar" && o.x.reativar) ||
     (filtro === "semcontato" && !dados.contatosHoje?.[o.j.id]);
+  const passa = (o) => passaFiltro(o) && (!busca || norm(o.j.nome).includes(busca) || String(o.j.uuid || o.j.id).toLowerCase().includes(busca));
 
   const emLista = vistaLista();
   $("#lista").classList.toggle("modo-lista", emLista);
@@ -114,7 +121,7 @@ function renderCarteira() {
   }
   $("#lista").innerHTML = html || (dados.semAcesso && !dados.carteira.length
     ? `<div class="vazio">${I.chave}<br><b>Sem acesso a esta casa ainda.</b><br>Assim que o token for cadastrado, o vigia monta sozinho o top 20 da ${esc(casaInfo().nome)}.</div>`
-    : `<div class="vazio"><img src="/icon.svg" alt="">Ninguém neste filtro agora.</div>`);
+    : `<div class="vazio"><img src="/icon.svg" alt="">${busca ? `Nenhum jogador encontrado para “${esc($("#busca").value.trim())}”.` : "Ninguém neste filtro agora."}</div>`);
 }
 
 // 🚨 faixa fixa com saques que precisam de aprovação (some ao tocar em "Ok, vi")
@@ -209,7 +216,7 @@ function card({ j, x }) {
   if (v?.estagio && v.estagio !== "ativo" && v.estagio !== "novo") tags.push(`<span class="tag reat">${I.lembrete}${esc(v.estagio)}</span>`);
   if (j.nota) tags.push(`<span class="tag nota">${I.info}${esc(j.nota)}</span>`);
 
-  return `<article class="card ${x.online ? "online" : ""} ${x.naMesa ? "mesa" : ""} ${x.pend.length ? "pend" : ""}">
+  return `<article class="card ${x.online ? "online" : ""} ${x.naMesa ? "mesa" : ""} ${x.pend.length ? "pend" : ""} ${mudados.has(j.id) ? "mudou" : ""}" data-id="${esc(j.id)}">
     <div class="cab">
       <div class="avatar ${classeEstado}"><span>${iniciais(j.nome)}</span><i>${j.rank}</i></div>
       <div class="nome"><b>${esc(j.nome)}</b><small class="${classeEstado}"><i class="ponto"></i>${estado}</small></div>
@@ -258,7 +265,7 @@ function linhaJog({ j, x }) {
     ? (x.ultDep.valor != null ? `<b>${brl(x.ultDep.valor)}</b><small>${x.ultDep.data ? diaHora(x.ultDep.data) : ""}</small>` : `<b>${diaHora(x.ultDep.data)}</b><small>sem valor</small>`)
     : `<b>—</b>`;
 
-  return `<div class="tj-linha tj-jog ${cls}">
+  return `<div class="tj-linha tj-jog ${cls} ${mudados.has(j.id) ? "mudou" : ""}" data-id="${esc(j.id)}">
     <span class="tj-nome"><span class="avatar mini ${cls}"><span>${iniciais(j.nome)}</span><i>${j.rank}</i></span><span><b>${esc(j.nome)}</b><small class="${cls}"><i class="ponto"></i>${estado}</small></span></span>
     <span class="tj-al">${al.join("") || `<small class="tj-vazio">—</small>`}</span>
     <span class="tj-num">${dep}</span>
@@ -320,8 +327,13 @@ function renderStatus() {
 
 async function carregar() {
   try {
+    // guarda um "retrato" de cada jogador para destacar quem mudou
+    const antes = dados?.carteira ? new Map(dados.carteira.map((j) => [j.id, assinatura(j)])) : null;
     dados = await api("estado");
+    mudados = new Set(antes ? dados.carteira.filter((j) => antes.has(j.id) && antes.get(j.id) !== assinatura(j)).map((j) => j.id) : []);
+    const cb = $("#casa-btn"); cb.classList.remove("pulsou"); void cb.offsetWidth; cb.classList.add("pulsou");
     renderStatus(); renderCarteira();
+    mudados = new Set(); // destaque só nesta atualização
     if (!$("#aba-linha").hidden) marcarLinhaVista();
     renderLinha();
   } catch (e) { if (senha) toast(e.message); }
@@ -483,6 +495,10 @@ $("#btn-salvar-cart").onclick = async () => {
 };
 
 // tocar nos números do topo aplica o filtro (ex.: "saques pendentes" mostra só quem tem saque pendente)
+// busca na Carteira
+$("#busca").addEventListener("input", (e) => { busca = norm(e.target.value.trim()); if (dados) renderCarteira(); });
+$("#busca").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; busca = ""; if (dados) renderCarteira(); } });
+
 // Cards x Lista (só no computador)
 function marcarVista() {
   const v = localStorage.getItem("tandera-vista") || "cards";
