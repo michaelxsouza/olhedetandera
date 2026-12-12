@@ -11,8 +11,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <link rel="preload" as="image" href="/login-olho.jpg">
 </head>
@@ -143,7 +142,9 @@
       </section>
 
       <section id="aba-ajustes" class="aba" hidden>
-        <h4 class="secao">Notificações</h4>
+        <details class="bloco" data-bloco="notificacoes" open>
+          <summary><span>Notificações</span><i data-ic="abaixo"></i></summary>
+          <div class="bloco-corpo">
         <div class="grupo-lista">
           <div class="item-lista destaque">
             <i class="bolha" data-ic="celular"></i>
@@ -171,18 +172,27 @@
           <summary>Usa iPhone?</summary>
           <p>No Safari, toque em <b>Compartilhar → Adicionar à Tela de Início</b>, abra o Tandera pelo ícone e só então toque em “Ativar neste aparelho”. No Android funciona direto no Chrome.</p>
         </details>
-
-        <h4 class="secao">Avisar destas casas</h4>
+          </div>
+        </details>
+        <details class="bloco" data-bloco="casas">
+          <summary><span>Avisar destas casas</span><i data-ic="abaixo"></i></summary>
+          <div class="bloco-corpo">
         <div class="grupo-lista" id="prefs-casas"></div>
-
-        <h4 class="secao">Mensagem do WhatsApp</h4>
+          </div>
+        </details>
+        <details class="bloco" data-bloco="whatsapp">
+          <summary><span>Mensagem do WhatsApp</span><i data-ic="abaixo"></i></summary>
+          <div class="bloco-corpo">
         <div class="cartao">
           <p class="sub">Use {saudacao}, {nome} e {casa} (troca pelo nome da casa aberta). Vale para o botão do WhatsApp de todos os cards.</p>
           <textarea id="msg-whats" rows="4"></textarea>
           <div class="botoes"><button id="btn-msg" class="btn btn-primario">Salvar mensagem</button></div>
         </div>
-
-        <h4 class="secao">Carteira da <span id="cart-casa">casa</span> · <span id="cart-qtd">0</span> jogadores</h4>
+          </div>
+        </details>
+        <details class="bloco" data-bloco="carteira">
+          <summary><span>Carteira da <span id="cart-casa">casa</span> · <span id="cart-qtd">0</span> jogadores</span><i data-ic="abaixo"></i></summary>
+          <div class="bloco-corpo">
         <div class="cartao">
           <p class="sub">Edite período, horário de chamar e telefone. Para adicionar, cole o id completo do jogador (do painel Quantum). Ou monte a lista com os maiores depositantes da casa.</p>
           <div class="botoes" style="margin:0 0 4px"><button id="btn-top20" class="btn" data-ic="subir">Usar top 20 automático</button></div>
@@ -193,8 +203,11 @@
           </div>
           <div class="botoes"><button id="btn-salvar-cart" class="btn btn-primario">Salvar carteira</button></div>
         </div>
-
-        <h4 class="secao">Vigia</h4>
+          </div>
+        </details>
+        <details class="bloco" data-bloco="vigia">
+          <summary><span>Vigia</span><i data-ic="abaixo"></i></summary>
+          <div class="bloco-corpo">
         <div class="cartao">
           <p class="sub" id="vigia-info">—</p>
           <div class="botoes">
@@ -203,6 +216,8 @@
           </div>
           <ul id="avisos" class="avisos"></ul>
         </div>
+          </div>
+        </details>
 
         <button id="btn-sair" class="btn btn-sair" data-ic="sair">Sair</button>
         <p class="versao">Olho de Tandera</p>

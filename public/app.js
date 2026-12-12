@@ -114,10 +114,10 @@ function renderCarteira() {
   let html = "";
   for (const [p, titulo, faixa] of PERIODOS) {
     const doPeriodo = lista.filter((o) => o.j.periodo === p && passa(o))
-      .sort((a, b) => (b.x.naMesa - a.x.naMesa) || (b.x.online - a.x.online) || (b.x.pend.length - a.x.pend.length) || parseInt(a.j.mandar) - parseInt(b.j.mandar));
+      .sort((a, b) => (emLista && ordem.campo ? compararOrdem(a, b) : 0) || (b.x.naMesa - a.x.naMesa) || (b.x.online - a.x.online) || (b.x.pend.length - a.x.pend.length) || parseInt(a.j.mandar) - parseInt(b.j.mandar));
     if (!doPeriodo.length) continue;
     html += `<div class="grupo ${p}"><h2>${I[p]}${titulo}</h2><small>${faixa} · ${doPeriodo.length}</small></div>`;
-    html += emLista ? `<div class="tab-jog">${TITULOS_LISTA}${doPeriodo.map(linhaJog).join("")}</div>` : doPeriodo.map(card).join("");
+    html += emLista ? `<div class="tab-jog">${titulosLista()}${doPeriodo.map(linhaJog).join("")}</div>` : doPeriodo.map(card).join("");
   }
   $("#lista").innerHTML = html || (dados.semAcesso && !dados.carteira.length
     ? `<div class="vazio">${I.chave}<br><b>Sem acesso a esta casa ainda.</b><br>Assim que o token for cadastrado, o vigia monta sozinho o top 20 da ${esc(casaInfo().nome)}.</div>`
@@ -275,7 +275,29 @@ function linhaJog({ j, x }) {
     <span class="tj-acoes"><a class="btn btn-zap btn-ic" href="${linkWhats(j)}" target="_blank" rel="noopener" title="WhatsApp" aria-label="WhatsApp">${I.whats}</a><button class="btn btn-ic" data-reg="${j.id}" title="Registrar contato" aria-label="Registrar contato">${I.registrar}</button></span>
   </div>`;
 }
-const TITULOS_LISTA = `<div class="tj-linha tj-titulos"><span>Jogador</span><span>Alertas</span><span>Último depósito</span><span>Total</span><span>Chamar</span><span>Contato hoje</span><span></span></div>`;
+// ordenação da lista: clique no título (Último depósito, Total, Chamar)
+let ordem = JSON.parse(localStorage.getItem("tandera-ordem") || "{}");
+const CHAVE_ORDEM = {
+  dep: (o) => (o.x.ultDep?.data ? new Date(o.x.ultDep.data).getTime() : 0),
+  total: (o) => o.j.base?.depositado || 0,
+  chamar: (o) => parseInt(o.j.mandar) || 0,
+};
+const compararOrdem = (a, b) => { const k = CHAVE_ORDEM[ordem.campo]; return k ? (k(a) - k(b)) * (ordem.dir === "asc" ? 1 : -1) : 0; };
+function titulosLista() {
+  const col = (campo, txt) => `<button type="button" class="tj-ord ${ordem.campo === campo ? "ativo " + ordem.dir : ""}" data-ordem="${campo}" title="Ordenar por ${txt.toLowerCase()}">${txt}${I.abaixo}</button>`;
+  return `<div class="tj-linha tj-titulos"><span>Jogador</span><span>Alertas</span>${col("dep", "Último depósito")}${col("total", "Total")}${col("chamar", "Chamar")}<span>Contato hoje</span><span></span></div>`;
+}
+$("#lista").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ordem]"); if (!b) return;
+  const campo = b.dataset.ordem;
+  // 1º clique: maior primeiro (no "Chamar", mais cedo primeiro) · 2º: inverte · 3º: volta ao padrão
+  const primeiro = campo === "chamar" ? "asc" : "desc";
+  if (ordem.campo !== campo) ordem = { campo, dir: primeiro };
+  else if (ordem.dir === primeiro) ordem = { campo, dir: primeiro === "asc" ? "desc" : "asc" };
+  else ordem = {};
+  localStorage.setItem("tandera-ordem", JSON.stringify(ordem));
+  renderCarteira();
+});
 
 const ICONE = { parado: "⏰", risco: "🛡️", aprovacao: "🚨", saldo: "🪫", reativar: "🔁", lembrete: "📲", resumo: "📊", mesa: "🎰", online: "🟢", deposito: "💰", pendente: "⏳", saque: "💸", fichas: "🟡" };
 function renderLinha() {
@@ -498,6 +520,13 @@ $("#btn-salvar-cart").onclick = async () => {
 // busca na Carteira
 $("#busca").addEventListener("input", (e) => { busca = norm(e.target.value.trim()); if (dados) renderCarteira(); });
 $("#busca").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; busca = ""; if (dados) renderCarteira(); } });
+
+// Ajustes: lembra quais seções ficam abertas
+const blocosAbertos = JSON.parse(localStorage.getItem("tandera-blocos") || "null");
+$$("details.bloco").forEach((d) => {
+  if (blocosAbertos) d.open = blocosAbertos.includes(d.dataset.bloco);
+  d.addEventListener("toggle", () => localStorage.setItem("tandera-blocos", JSON.stringify($$("details.bloco").filter((x) => x.open).map((x) => x.dataset.bloco))));
+});
 
 // Cards x Lista (só no computador)
 function marcarVista() {
@@ -835,16 +864,10 @@ function renderFin(r, de, ate) {
     ["Conversão em FTD", f.conversaoEmFtd?.valor != null ? (f.conversaoEmFtd.valor * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "—"],
   ];
   const trend = (v.trend || []).filter((t) => t.date >= de && t.date <= ate);
-  const max = Math.max(1, ...trend.flatMap((t) => [t.deposits || 0, t.withdrawals || 0]));
   const grafico = trend.length > 1 ? `
-    <h4 class="secao">Depósitos x saques por dia</h4>
-    <div class="cartao grafico">
-      <div class="barras">${trend.map((t) => `
-        <div class="barra-dia" title="${new Date(t.date + "T12:00:00").toLocaleDateString("pt-BR")}: depósitos ${brl(t.deposits)} · saques ${brl(t.withdrawals)}">
-          <div class="par"><i class="d" style="height:${(t.deposits / max) * 100}%"></i><i class="s" style="height:${(t.withdrawals / max) * 100}%"></i></div>
-          <small>${t.date.slice(8)}</small>
-        </div>`).join("")}</div>
-      <div class="legenda"><span><i class="d"></i>Depósitos</span><span><i class="s"></i>Saques</span></div>
+    <h4 class="secao">Depósitos, saques e líquido por dia</h4>
+    <div class="cartao grafico" id="grafico-fin">${graficoFin(trend)}
+      <div class="legenda"><span><i class="d"></i>Depósitos</span><span><i class="s"></i>Saques</span><span><i class="l"></i>Líquido (depósitos − saques)</span></div>
     </div>` : "";
   const pend = v.pendingWithdrawals || [];
   const jogos = v.topGames || [];
@@ -866,6 +889,54 @@ function renderFin(r, de, ate) {
       <div class="grupo-lista">${pend.map((p) => `<div class="item-lista linha-fin"><i class="bolha amb">${I.pendente}</i><div class="txt">${esc(p.player || "Jogador")}<small>${p.requestedAt ? ha(p.requestedAt) : ""}</small></div><b>${brl(p.amount)}</b></div>`).join("")}</div>` : ""}
     ${jogos.length ? `<h4 class="secao">Jogos mais apostados</h4>
       <div class="grupo-lista">${jogos.map((g, i) => `<div class="item-lista linha-fin"><i class="bolha">${i + 1}</i><div class="txt">${esc(g.name)}<small>${esc(g.provider || "")}</small></div><b>${brl(g.wagered)}</b></div>`).join("")}</div>` : ""}`;
+  if (trend.length > 1) ligarGrafico(trend);
+}
+
+// ---------- gráfico do Financeiro (SVG com eixo, linha do líquido e dica ao passar o mouse) ----------
+const passoBonito = (v) => { const p = 10 ** Math.floor(Math.log10(v || 1)), n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; };
+const eixoBRL = (v) => { const a = Math.abs(v), s = v < 0 ? "−" : "";
+  return a >= 1e6 ? `${s}${(a / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi` : a >= 1000 ? `${s}${(a / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : `${s}${Math.round(a)}`; };
+function graficoFin(trend) {
+  const W = Math.max(300, ($("#fin")?.clientWidth || 700) - 28), H = 220, pe = 48, pd = 6, pt = 10, pb = 24;
+  const liq = trend.map((t) => (t.deposits || 0) - (t.withdrawals || 0));
+  const topo = Math.max(1, ...trend.flatMap((t) => [t.deposits || 0, t.withdrawals || 0]), ...liq);
+  const fundo = Math.min(0, ...liq);
+  const passo = passoBonito((topo - fundo) / 4);
+  const max = Math.ceil(topo / passo) * passo, min = Math.floor(fundo / passo) * passo;
+  const y = (v) => pt + ((max - v) / (max - min)) * (H - pt - pb);
+  const n = trend.length, larg = (W - pe - pd) / n, bw = Math.max(2, Math.min(14, larg * 0.32));
+  const cx = (i) => pe + larg * (i + 0.5);
+  let grade = "";
+  for (let v = min; v <= max + passo / 1e3; v += passo)
+    grade += `<line x1="${pe}" x2="${W - pd}" y1="${y(v)}" y2="${y(v)}" class="g-linha${Math.abs(v) < passo / 1e3 ? " zero" : ""}"/><text x="${pe - 8}" y="${y(v) + 4}" class="g-eixo" text-anchor="end">${eixoBRL(v)}</text>`;
+  const pular = Math.ceil(n / Math.max(1, Math.floor((W - pe) / 34)));
+  const barras = trend.map((t, i) => {
+    const y0 = y(0), d = t.deposits || 0, s = t.withdrawals || 0;
+    return `<rect x="${cx(i) - bw - 1}" y="${y(d)}" width="${bw}" height="${Math.max(1, y0 - y(d))}" rx="2" class="g-dep"/>`
+      + `<rect x="${cx(i) + 1}" y="${y(s)}" width="${bw}" height="${Math.max(1, y0 - y(s))}" rx="2" class="g-saq"/>`
+      + (i % pular === 0 ? `<text x="${cx(i)}" y="${H - 6}" class="g-eixo" text-anchor="middle">${t.date.slice(8)}</text>` : "");
+  }).join("");
+  const linha = `<polyline points="${liq.map((v, i) => `${cx(i)},${y(v)}`).join(" ")}" class="g-liq"/>` + liq.map((v, i) => `<circle cx="${cx(i)}" cy="${y(v)}" r="3" class="g-ponto ${v < 0 ? "neg" : ""}"/>`).join("");
+  const alvos = trend.map((_, i) => `<rect x="${pe + larg * i}" y="${pt}" width="${larg}" height="${H - pt - pb}" class="g-alvo" data-i="${i}"/>`).join("");
+  return `<div class="g-caixa"><svg class="g-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Depósitos, saques e líquido por dia">${grade}${barras}${linha}${alvos}</svg><div class="g-dica" hidden></div></div>`;
+}
+function ligarGrafico(trend) {
+  const caixa = $("#grafico-fin .g-caixa"); if (!caixa) return;
+  const dica = caixa.querySelector(".g-dica");
+  const mostrar = (alvo) => {
+    caixa.querySelectorAll(".g-alvo.on").forEach((r) => r.classList.remove("on"));
+    alvo.classList.add("on");
+    const t = trend[+alvo.dataset.i], liq = (t.deposits || 0) - (t.withdrawals || 0);
+    dica.innerHTML = `<b>${new Date(t.date + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })}</b>
+      <span><i class="d"></i>Depósitos <em>${brl(t.deposits || 0)}</em></span><span><i class="s"></i>Saques <em>${brl(t.withdrawals || 0)}</em></span>
+      <span><i class="l"></i>Líquido <em class="${liq < 0 ? "neg" : "pos"}">${brl(liq)}</em></span>`;
+    dica.hidden = false;
+    const r = alvo.getBoundingClientRect(), c = caixa.getBoundingClientRect();
+    const meio = r.left - c.left + r.width / 2;
+    dica.style.left = `${Math.min(Math.max(meio - dica.offsetWidth / 2, 0), c.width - dica.offsetWidth)}px`;
+  };
+  caixa.querySelectorAll(".g-alvo").forEach((a) => { a.addEventListener("mouseenter", () => mostrar(a)); a.addEventListener("click", () => mostrar(a)); });
+  caixa.addEventListener("mouseleave", () => { dica.hidden = true; caixa.querySelectorAll(".g-alvo.on").forEach((r) => r.classList.remove("on")); });
 }
 
 // ================= Desempenho da atendente =================

@@ -763,3 +763,47 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .tj-jog.mudou { animation: mudou-linha 2.6s ease-out; }
 @keyframes mudou-linha { 0%, 35% { background: rgba(34,197,94,.14); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .card.mudou, .tj-jog.mudou, .casa-btn.pulsou #status-vigia::before { animation: none; } }
+
+/* ================= Parte 5: fonte local, Ajustes, gráfico e ordenação ================= */
+
+/* fonte servida pelo próprio app (abre mais rápido e funciona sem internet) */
+@font-face { font-family: "Inter"; src: url("/fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Oswald"; src: url("/fonts/oswald.woff2") format("woff2"); font-weight: 200 700; font-style: normal; font-display: swap; }
+
+/* Ajustes em seções que abrem e fecham */
+.bloco { border-bottom: 1px solid var(--linha); }
+.bloco:first-of-type { margin-top: 4px; }
+.bloco > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 4px; cursor: pointer; list-style: none; font-size: 15px; font-weight: 600; color: var(--texto); }
+.bloco > summary::-webkit-details-marker { display: none; }
+.bloco > summary .ic { width: 18px; height: 18px; color: var(--fraco); transition: transform .2s; }
+.bloco[open] > summary .ic { transform: rotate(180deg); }
+.bloco > summary:hover .ic { color: var(--texto); }
+.bloco-corpo { padding: 0 0 18px; }
+.bloco-corpo > .botoes:first-child { margin-top: 0; }
+#aba-ajustes .btn-sair { margin-top: 24px; }
+
+/* títulos da lista que ordenam */
+.tj-ord { white-space: nowrap; display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0; background: none; border: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.tj-ord:nth-child(5) { justify-content: flex-start; }
+.tj-ord .ic { width: 13px; height: 13px; opacity: 0; transition: transform .2s, opacity .2s; }
+.tj-ord:hover { color: var(--texto); } .tj-ord:hover .ic { opacity: .5; }
+.tj-ord.ativo { color: var(--texto); } .tj-ord.ativo .ic { opacity: 1; }
+.tj-ord.ativo.asc .ic { transform: rotate(180deg); }
+
+/* gráfico do Financeiro */
+.grafico { padding: 14px; }
+.g-caixa { position: relative; overflow-x: auto; }
+.g-svg { display: block; max-width: none; }
+.g-linha { stroke: var(--linha); stroke-width: 1; } .g-linha.zero { stroke: var(--linha2); }
+.g-eixo { fill: var(--fraco2); font: 500 11px Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.g-dep { fill: var(--verde); opacity: .85; } .g-saq { fill: var(--ambar); opacity: .85; }
+.g-liq { fill: none; stroke: #93c5fd; stroke-width: 2; stroke-linejoin: round; }
+.g-ponto { fill: #93c5fd; stroke: var(--painel); stroke-width: 2; } .g-ponto.neg { fill: var(--vermelho2); }
+.g-alvo { fill: transparent; cursor: crosshair; } .g-alvo.on { fill: rgba(255,255,255,.04); }
+.g-dica { position: absolute; top: 0; z-index: 2; display: grid; gap: 3px; min-width: 170px; padding: 10px 12px; border-radius: 12px; background: #1f1f25; border: 1px solid var(--linha2); box-shadow: 0 10px 28px rgba(0,0,0,.5); font-size: 12px; pointer-events: none; }
+.g-dica b { font-size: 12px; text-transform: capitalize; margin-bottom: 2px; }
+.g-dica span { display: flex; align-items: center; gap: 6px; color: var(--fraco); }
+.g-dica em { margin-left: auto; font-style: normal; font-weight: 600; color: var(--texto); font-variant-numeric: tabular-nums; }
+.g-dica em.pos { color: var(--verde); } .g-dica em.neg { color: var(--vermelho2); }
+.g-dica i, .legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+i.l { background: #93c5fd; height: 3px !important; border-radius: 2px; }
