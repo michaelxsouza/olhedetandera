@@ -102,13 +102,15 @@ function renderCarteira() {
     (filtro === "pendente" && o.x.pend.length) || (filtro === "reativar" && o.x.reativar) ||
     (filtro === "semcontato" && !dados.contatosHoje?.[o.j.id]);
 
+  const emLista = vistaLista();
+  $("#lista").classList.toggle("modo-lista", emLista);
   let html = "";
   for (const [p, titulo, faixa] of PERIODOS) {
     const doPeriodo = lista.filter((o) => o.j.periodo === p && passa(o))
       .sort((a, b) => (b.x.naMesa - a.x.naMesa) || (b.x.online - a.x.online) || (b.x.pend.length - a.x.pend.length) || parseInt(a.j.mandar) - parseInt(b.j.mandar));
     if (!doPeriodo.length) continue;
     html += `<div class="grupo ${p}"><h2>${I[p]}${titulo}</h2><small>${faixa} · ${doPeriodo.length}</small></div>`;
-    html += doPeriodo.map(card).join("");
+    html += emLista ? `<div class="tab-jog">${TITULOS_LISTA}${doPeriodo.map(linhaJog).join("")}</div>` : doPeriodo.map(card).join("");
   }
   $("#lista").innerHTML = html || (dados.semAcesso && !dados.carteira.length
     ? `<div class="vazio">${I.chave}<br><b>Sem acesso a esta casa ainda.</b><br>Assim que o token for cadastrado, o vigia monta sozinho o top 20 da ${esc(casaInfo().nome)}.</div>`
@@ -223,6 +225,50 @@ function card({ j, x }) {
     </div>
   </article>`;
 }
+
+// ---------- Carteira em lista (computador) ----------
+const vistaLista = () => localStorage.getItem("tandera-vista") === "lista" && matchMedia("(min-width: 1024px)").matches;
+function linhaJog({ j, x }) {
+  const v = x.v;
+  let estado, cls = "off";
+  if (x.online) { cls = x.naMesa ? "mesa" : "on"; estado = v?.jogoAtual ? esc(v.jogoAtual) : "Online agora"; }
+  else if (v?.vistoEm) estado = `Visto ${ha(v.vistoEm)}`;
+  else estado = v ? "Offline" : "Aguardando leitura";
+
+  const al = [];
+  for (const p of x.pend) {
+    const aprov = precisaAprovacao(p);
+    const parado = p.data && (Date.now() - new Date(p.data)) / 3600e3 >= 2;
+    const t = `${aprov ? "Saque precisa de aprovação" : "Saque pendente"}${p.data ? " · " + ha(p.data) : ""}`;
+    al.push(`<em class="${aprov || parado ? "red" : "amb"}" title="${t}">${aprov ? I.aprovacao : parado ? I.parado : I.pendente}${brl(p.valor)}</em>`);
+  }
+  const rk = v?.risco, sinais = v?.sinais || [];
+  if ((rk && (rk.alto || rk.medio)) || sinais.length)
+    al.push(`<em class="${rk?.alto || sinais.length ? "red" : "amb"}" title="${esc([...sinais, ...(rk?.titulos || [])].join(" · ") || "Alertas de risco")}">${I.risco}Risco</em>`);
+  if (x.naMesa) al.push(`<em class="ouro">${I.mesa}Crystal</em>`);
+  if (x.fichas[0]) al.push(`<em class="ouro" title="${esc(x.fichas[0].nome)}">${I.fichas}Fichas</em>`);
+  if (x.reativar) al.push(`<em class="red" title="Mais de 72h sem depositar">${I.reativar}+72h</em>`);
+  if (j.nota) al.push(`<em title="${esc(j.nota)}">${I.info}Nota</em>`);
+
+  const c = dados.contatosHoje?.[j.id];
+  const contato = c
+    ? `<span class="tj-cont ${c.respondeu ? "ok" : c.falou ? "meio" : "nao"}" title="${esc(c.obs || "")}">${c.respondeu ? "Respondeu" : c.falou ? "Sem resposta" : "Não falou"}${c.depositou ? " · depositou" : ""}<small>${hora(c.em)}${c.atendente ? " · " + esc(c.atendente) : ""}</small></span>`
+    : `<span class="tj-cont sem">Sem contato hoje</span>`;
+  const dep = x.ultDep
+    ? (x.ultDep.valor != null ? `<b>${brl(x.ultDep.valor)}</b><small>${x.ultDep.data ? diaHora(x.ultDep.data) : ""}</small>` : `<b>${diaHora(x.ultDep.data)}</b><small>sem valor</small>`)
+    : `<b>—</b>`;
+
+  return `<div class="tj-linha tj-jog ${cls}">
+    <span class="tj-nome"><span class="avatar mini ${cls}"><span>${iniciais(j.nome)}</span><i>${j.rank}</i></span><span><b>${esc(j.nome)}</b><small class="${cls}"><i class="ponto"></i>${estado}</small></span></span>
+    <span class="tj-al">${al.join("") || `<small class="tj-vazio">—</small>`}</span>
+    <span class="tj-num">${dep}</span>
+    <span class="tj-num"><b>${curtoBRL(j.base.depositado)}</b>${x.online && v?.saldo != null ? `<small>saldo ${brl(v.saldo)}</small>` : ""}</span>
+    <span class="tj-chamar">${esc(j.mandar)}</span>
+    ${contato}
+    <span class="tj-acoes"><a class="btn btn-zap btn-ic" href="${linkWhats(j)}" target="_blank" rel="noopener" title="WhatsApp" aria-label="WhatsApp">${I.whats}</a><button class="btn btn-ic" data-reg="${j.id}" title="Registrar contato" aria-label="Registrar contato">${I.registrar}</button></span>
+  </div>`;
+}
+const TITULOS_LISTA = `<div class="tj-linha tj-titulos"><span>Jogador</span><span>Alertas</span><span>Último depósito</span><span>Total</span><span>Chamar</span><span>Contato hoje</span><span></span></div>`;
 
 const ICONE = { parado: "⏰", risco: "🛡️", aprovacao: "🚨", saldo: "🪫", reativar: "🔁", lembrete: "📲", resumo: "📊", mesa: "🎰", online: "🟢", deposito: "💰", pendente: "⏳", saque: "💸", fichas: "🟡" };
 function renderLinha() {
@@ -437,6 +483,15 @@ $("#btn-salvar-cart").onclick = async () => {
 };
 
 // tocar nos números do topo aplica o filtro (ex.: "saques pendentes" mostra só quem tem saque pendente)
+// Cards x Lista (só no computador)
+function marcarVista() {
+  const v = localStorage.getItem("tandera-vista") || "cards";
+  $$(".vista button").forEach((b) => b.classList.toggle("ativo", b.dataset.vista === v));
+}
+$$(".vista button").forEach((b) => (b.onclick = () => { localStorage.setItem("tandera-vista", b.dataset.vista); marcarVista(); if (dados) renderCarteira(); }));
+marcarVista();
+matchMedia("(min-width: 1024px)").addEventListener("change", () => { if (dados) renderCarteira(); });
+
 $$(".kpi[data-ir]").forEach((k) => (k.onclick = () => {
   abrirAba("carteira");
   const b = document.querySelector(`.filtros [data-f="${k.dataset.ir}"]`);

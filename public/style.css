@@ -680,3 +680,61 @@ i.d { background: var(--verde); } i.s { background: var(--ambar); }
 /* login: ícone do olho em traço e formulário dentro do card no celular */
 #ver-senha svg { fill: none; }
 #form-login { grid-template-columns: minmax(0, 1fr); }
+
+/* ================= Parte 3: foco, alturas e Carteira em lista ================= */
+
+/* 1 · foco visível ao navegar pelo teclado (não aparece no toque/clique) */
+:focus-visible { outline: 2px solid rgba(255,69,58,.8); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; border-color: rgba(255,69,58,.7) !important; box-shadow: 0 0 0 3px rgba(255,69,58,.2); }
+.campo input:focus-visible { box-shadow: none; }
+.abas button:focus-visible, .filtros button:focus-visible, .periodos button:focus-visible { outline-offset: -2px; }
+
+/* 2 · cards: conteúdo colado no topo, só os botões no rodapé */
+.card .contato-hoje { margin-top: 0; }
+.card .acoes { margin-top: auto; }
+
+/* 3 · botão Cards / Lista */
+.barra-cart { display: flex; align-items: flex-start; gap: 12px; }
+.barra-cart .filtros { flex: 1; min-width: 0; }
+.vista { flex: none; gap: 3px; padding: 3px; background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; }
+.vista button { display: grid; place-items: center; width: 34px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--fraco); }
+.vista button:hover { color: var(--texto); }
+.vista button.ativo { background: var(--painel3); color: var(--texto); }
+.vista .ic { width: 17px; height: 17px; }
+
+/* 3 · tabela de jogadores */
+#lista.modo-lista { display: block; }
+.tab-jog { border: 1px solid var(--linha); border-radius: 16px; overflow-x: auto; background: var(--painel); box-shadow: var(--sombra); }
+.tj-linha { display: grid; grid-template-columns: minmax(220px, 2.2fr) minmax(170px, 1.7fr) minmax(110px, 1fr) minmax(90px, .8fr) 60px minmax(130px, 1.2fr) 88px; gap: 14px; align-items: center; padding: 10px 16px; min-width: 980px; }
+.tj-titulos { background: var(--painel2); color: var(--fraco); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.tj-titulos > :nth-child(3), .tj-titulos > :nth-child(4) { text-align: right; }
+.tj-jog { border-top: 1px solid var(--linha); transition: background .15s; }
+.tj-jog:hover { background: var(--painel2); }
+.tj-jog.on { box-shadow: inset 3px 0 0 var(--verde); }
+.tj-jog.mesa { box-shadow: inset 3px 0 0 var(--ouro); }
+.tj-nome { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tj-nome > span:last-child { min-width: 0; }
+.tj-nome b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tj-nome small { display: flex; align-items: center; gap: 6px; color: var(--fraco); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tj-nome small .ponto { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--fraco2); }
+.tj-nome small.on { color: var(--verde); } .tj-nome small.on .ponto { background: var(--verde); }
+.tj-nome small.mesa { color: var(--ouro); } .tj-nome small.mesa .ponto { background: var(--ouro); }
+.avatar.mini { width: 36px; height: 36px; font-size: 13px; }
+.avatar.mini i { right: -7px; bottom: -5px; min-width: 18px; height: 17px; padding: 0 4px; font-size: 10px; line-height: 13px; }
+.tj-al { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.tj-al em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--painel2); color: var(--fraco); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tj-al em .ic { width: 13px; height: 13px; }
+.tj-al em.red { color: #ffb4ae; background: rgba(255,69,58,.12); }
+.tj-al em.amb { color: #fcd38a; background: rgba(245,158,11,.1); }
+.tj-al em.ouro { color: #fde68a; background: rgba(234,179,8,.12); }
+.tj-vazio { color: var(--fraco2); }
+.tj-num { text-align: right; min-width: 0; font-variant-numeric: tabular-nums; }
+.tj-num b { display: block; font-size: 14px; white-space: nowrap; }
+.tj-num small { display: block; color: var(--fraco2); font-size: 12px; white-space: nowrap; }
+.tj-chamar { color: var(--fraco); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tj-cont { font-size: 13px; font-weight: 600; min-width: 0; }
+.tj-cont small { display: block; color: var(--fraco2); font-size: 12px; font-weight: 400; }
+.tj-cont.ok { color: #86efac; } .tj-cont.meio { color: #fcd38a; } .tj-cont.nao { color: #ffb4ae; } .tj-cont.sem { color: var(--fraco2); font-weight: 500; }
+.tj-acoes { display: flex; gap: 6px; justify-content: flex-end; }
+.btn-ic { width: 38px; height: 36px; padding: 0; }
+.btn-ic .ic { width: 17px; height: 17px; }
