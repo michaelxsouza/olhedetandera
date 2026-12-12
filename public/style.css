@@ -807,3 +807,22 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .g-dica em.pos { color: var(--verde); } .g-dica em.neg { color: var(--vermelho2); }
 .g-dica i, .legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
 i.l { background: #93c5fd; height: 3px !important; border-radius: 2px; }
+
+/* ================= Parte 6: risco discreto e Ao vivo com prioridade ================= */
+
+/* risco de fundo vira etiqueta que abre a lista */
+.tag-risco > summary { list-style: none; cursor: pointer; }
+.tag-risco > summary::-webkit-details-marker { display: none; }
+.tag-risco > summary .ic:last-child { width: 12px; height: 12px; transition: transform .2s; }
+.tag-risco[open] { flex-basis: 100%; }
+.tag-risco[open] > summary .ic:last-child { transform: rotate(180deg); }
+.tag-risco ul { margin: 8px 0 2px; padding: 10px 12px 10px 28px; border-radius: 12px; background: var(--painel2); color: #d4d4d8; font-size: 12px; }
+.tag-risco li { margin: 3px 0; }
+.tag-risco.medio > summary { color: #fcd38a; background: rgba(245,158,11,.1); }
+
+/* Ao vivo: filtro "Pedem ação" e destaque dos avisos importantes */
+.filtros-linha { margin-top: 4px; }
+.filtros-linha em { font-style: normal; font-size: 12px; opacity: .7; margin-left: 2px; font-variant-numeric: tabular-nums; }
+.ev:not(.importante) { opacity: .88; }
+.ev.importante { border-color: rgba(255,69,58,.3); }
+.ev.importante b { color: var(--texto); }

@@ -197,12 +197,16 @@ function card({ j, x }) {
   }
   // 🛡️ risco (alertas abertos no Quantum Core + sinais como caça-bônus)
   const rk = v?.risco, sinais = v?.sinais || [];
+  let riscoTag = "";
   if ((rk && (rk.alto || rk.medio)) || sinais.length) {
     const nivel = rk?.alto || sinais.length ? "alto" : "medio";
     const partes = [];
     if (rk?.alto) partes.push(`${rk.alto} alto${rk.alto > 1 ? "s" : ""}`);
     if (rk?.medio) partes.push(`${rk.medio} médio${rk.medio > 1 ? "s" : ""}`);
-    alertas.push(`<details class="risco-card ${nivel}">
+    const listaRisco = `<ul>${(rk?.titulos || []).map((t) => `<li>${esc(t)}</li>`).join("") || "<li>Sinal marcado na classificação do Quantum Core</li>"}</ul>`;
+    // alerta de fundo (todo mundo tem): etiqueta discreta que abre a lista
+    if (!sinais.length && !riscoRecente(j.id)) riscoTag = `<details class="tag-risco ${nivel}"><summary class="tag ${nivel === "alto" ? "reat" : ""}">${I.risco}Risco · ${partes.join(", ")}${I.abaixo}</summary>${listaRisco}</details>`;
+    else alertas.push(`<details class="risco-card ${nivel}">
       <summary>${I.risco}<span><b>${sinais.length ? esc(sinais.join(" · ")) : "Alertas de risco"}</b>${partes.length ? ` · ${partes.join(", ")}` : ""}</span>${I.abaixo}</summary>
       <ul>${(rk?.titulos || []).map((t) => `<li>${esc(t)}</li>`).join("") || "<li>Sinal marcado na classificação do Quantum Core</li>"}</ul>
       <small>Confira no painel do Quantum Core antes de oferecer bônus.</small>
@@ -215,6 +219,7 @@ function card({ j, x }) {
   if (x.reativar) tags.push(`<span class="tag reat">${I.reativar}+72h sem depósito</span>`);
   if (v?.estagio && v.estagio !== "ativo" && v.estagio !== "novo") tags.push(`<span class="tag reat">${I.lembrete}${esc(v.estagio)}</span>`);
   if (j.nota) tags.push(`<span class="tag nota">${I.info}${esc(j.nota)}</span>`);
+  if (riscoTag) tags.push(riscoTag);
 
   return `<article class="card ${x.online ? "online" : ""} ${x.naMesa ? "mesa" : ""} ${x.pend.length ? "pend" : ""} ${mudados.has(j.id) ? "mudou" : ""}" data-id="${esc(j.id)}">
     <div class="cab">
@@ -300,17 +305,25 @@ $("#lista").addEventListener("click", (e) => {
 });
 
 const ICONE = { parado: "⏰", risco: "🛡️", aprovacao: "🚨", saldo: "🪫", reativar: "🔁", lembrete: "📲", resumo: "📊", mesa: "🎰", online: "🟢", deposito: "💰", pendente: "⏳", saque: "💸", fichas: "🟡" };
+// avisos que pedem ação (contam no balão do Ao vivo); o resto é informativo
+const IMPORTANTES = new Set(["aprovacao", "parado", "risco", "saldo"]);
+const riscoRecente = (id) => (dados?.eventos || []).some((e) => e.tipo === "risco" && e.jogadorId === id && Date.now() - new Date(e.em) < 24 * 3600e3);
+let filtroLinha = localStorage.getItem("tandera-filtro-linha") || "todos";
 function renderLinha() {
-  const ev = dados.eventos || [];
+  const todos = dados.eventos || [];
+  const qtdImp = todos.filter((e) => IMPORTANTES.has(e.tipo)).length;
+  const ev = filtroLinha === "importantes" ? todos.filter((e) => IMPORTANTES.has(e.tipo)) : todos;
+  const chips = `<div class="filtros filtros-linha"><button data-fl="todos" class="${filtroLinha === "todos" ? "ativo" : ""}">Todos <em>${todos.length}</em></button><button data-fl="importantes" class="${filtroLinha === "importantes" ? "ativo" : ""}">${I.aprovacao}Pedem ação <em>${qtdImp}</em></button></div>`;
+  if (todos.length && !ev.length) { $("#linha").innerHTML = chips + `<div class="vazio">Nenhum aviso que pede ação. Tudo tranquilo por aqui.</div>`; return; }
   if (!ev.length) {
     $("#linha").innerHTML = `<div class="vazio"><img src="/icon.svg" alt="">Nada ainda. Assim que alguém da carteira da ${esc(casaInfo().nome)} entrar, depositar, sacar ou usar fichas, aparece aqui.</div>`;
     return;
   }
-  let html = "", diaAtual = "";
+  let html = chips, diaAtual = "";
   for (const e of ev) {
     const d = new Date(e.em).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" });
     if (d !== diaAtual) { html += `<div class="dia">${d}</div>`; diaAtual = d; }
-    html += `<div class="ev ${e.tipo}"><div class="ic-ev">${I[e.tipo] || I.aovivo}</div>
+    html += `<div class="ev ${e.tipo} ${IMPORTANTES.has(e.tipo) ? "importante" : ""}"><div class="ic-ev">${I[e.tipo] || I.aovivo}</div>
       <div><b>${esc(e.titulo.replace(/^\S+\s/, ""))}</b><small>${esc(e.texto)}</small></div><div class="qd">${hora(e.em)}</div></div>`;
   }
   $("#linha").innerHTML = html;
@@ -343,7 +356,7 @@ function renderStatus() {
   $("#avisos").innerHTML = (dados.avisos || []).map((a) => `<li>${esc(a)}</li>`).join("");
 
   // badge da linha do tempo
-  const novos = (dados.eventos || []).filter((e) => new Date(e.em).getTime() > vistosLinha).length;
+  const novos = (dados.eventos || []).filter((e) => IMPORTANTES.has(e.tipo) && new Date(e.em).getTime() > vistosLinha).length;
   const b = $("#badge-linha"); b.hidden = !novos; b.textContent = novos;
 }
 
@@ -517,6 +530,12 @@ $("#btn-salvar-cart").onclick = async () => {
 };
 
 // tocar nos números do topo aplica o filtro (ex.: "saques pendentes" mostra só quem tem saque pendente)
+// filtro do Ao vivo
+$("#linha").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-fl]"); if (!b) return;
+  filtroLinha = b.dataset.fl; localStorage.setItem("tandera-filtro-linha", filtroLinha); renderLinha();
+});
+
 // busca na Carteira
 $("#busca").addEventListener("input", (e) => { busca = norm(e.target.value.trim()); if (dados) renderCarteira(); });
 $("#busca").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; busca = ""; if (dados) renderCarteira(); } });
@@ -863,12 +882,15 @@ function renderFin(r, de, ate) {
     ["Jogadores ativos", f.jogadoresAtivos ? qtd(f.jogadoresAtivos.valor) + delta(f.jogadoresAtivos.valor, antDe(f.jogadoresAtivos)) : "—"],
     ["Conversão em FTD", f.conversaoEmFtd?.valor != null ? (f.conversaoEmFtd.valor * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "—"],
   ];
-  const trend = (v.trend || []).filter((t) => t.date >= de && t.date <= ate);
+  const trendTodo = (v.trend || []).filter((t) => t.date >= de && t.date <= ate);
+  const inicio = trendTodo.findIndex((t) => (t.deposits || 0) || (t.withdrawals || 0));
+  const trend = inicio < 0 ? [] : trendTodo.slice(inicio);
+  const cortado = inicio > 0 ? `<p class="fin-nota">Histórico disponível a partir de ${new Date(trend[0].date + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}.</p>` : "";
   const grafico = trend.length > 1 ? `
     <h4 class="secao">Depósitos, saques e líquido por dia</h4>
     <div class="cartao grafico" id="grafico-fin">${graficoFin(trend)}
       <div class="legenda"><span><i class="d"></i>Depósitos</span><span><i class="s"></i>Saques</span><span><i class="l"></i>Líquido (depósitos − saques)</span></div>
-    </div>` : "";
+    </div>${cortado}` : "";
   const pend = v.pendingWithdrawals || [];
   const jogos = v.topGames || [];
   $("#fin").innerHTML = `
