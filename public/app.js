@@ -897,7 +897,7 @@ const passoBonito = (v) => { const p = 10 ** Math.floor(Math.log10(v || 1)), n =
 const eixoBRL = (v) => { const a = Math.abs(v), s = v < 0 ? "−" : "";
   return a >= 1e6 ? `${s}${(a / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi` : a >= 1000 ? `${s}${(a / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : `${s}${Math.round(a)}`; };
 function graficoFin(trend) {
-  const W = Math.max(300, ($("#fin")?.clientWidth || 700) - 28), H = 220, pe = 48, pd = 6, pt = 10, pb = 24;
+  const W = Math.max(300, ($("#fin")?.clientWidth || 700) - 34), H = 220, pe = 48, pd = 6, pt = 10, pb = 24;
   const liq = trend.map((t) => (t.deposits || 0) - (t.withdrawals || 0));
   const topo = Math.max(1, ...trend.flatMap((t) => [t.deposits || 0, t.withdrawals || 0]), ...liq);
   const fundo = Math.min(0, ...liq);
