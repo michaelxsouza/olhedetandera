@@ -42,14 +42,14 @@
         <div class="campo">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1zm2 0h6V7a3 3 0 0 0-6 0v3z"/></svg>
           <input id="senha" type="password" placeholder="Digite a senha" autocomplete="current-password" required>
-          <button type="button" id="ver-senha" aria-label="Mostrar senha">👁</button>
+          <button type="button" id="ver-senha" aria-label="Mostrar senha" data-ic="olhoAberto"></button>
         </div>
-        <button type="submit" id="btn-entrar"><span>Entrar</span><b>→</b></button>
+        <button type="submit" id="btn-entrar"><span>Entrar</span><b data-ic="setaDir"></b></button>
         <small id="login-erro" role="alert"></small>
       </form>
       <div class="login-rodape">
         <span><i class="ponto-vivo"></i> Vigia ativo 24h</span>
-        <span>🔒 Acesso restrito à equipe</span>
+        <span><i data-ic="cadeado"></i> Acesso restrito à equipe</span>
       </div>
     </div>
   </section>
@@ -86,7 +86,7 @@
 
       <section id="aba-casas" class="aba" hidden>
         <div class="total-casas" id="total-casas"></div>
-        <div class="grade-casas" id="grade-casas"><div class="vazio">Carregando suas casas…</div></div>
+        <div class="grade-casas" id="grade-casas"><div class="skel-wrap"><i class="skel skel-hero"></i><i class="skel skel-linha"></i><i class="skel skel-linha"></i><i class="skel skel-linha"></i></div></div>
       </section>
 
       <section id="aba-financeiro" class="aba" hidden>
@@ -102,7 +102,7 @@
           <label class="data"><span>De</span><input type="date" id="fin-de"></label>
           <label class="data"><span>Até</span><input type="date" id="fin-ate"></label>
         </div>
-        <div id="fin"><div class="vazio">Carregando o financeiro…</div></div>
+        <div id="fin"><div class="skel-wrap skel-grade"><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i></div></div>
       </section>
 
       <section id="aba-carteira" class="aba">
@@ -115,7 +115,7 @@
         <div class="filtros" role="tablist">
           <button data-f="todos" class="ativo">Todos</button>
           <button data-f="online" data-ic="online">Online</button>
-          <button data-f="mesa" data-ic="mesa">Na mesa</button>
+          <button data-f="mesa" data-ic="mesa">Na Crystal</button>
           <button data-f="pendente" data-ic="pendente">Pendentes</button>
           <button data-f="reativar" data-ic="reativar">Reativar</button>
           <button data-f="semcontato" data-ic="semcontato">Sem contato hoje</button>
@@ -209,7 +209,7 @@
   <!-- Trocar de casa -->
   <div id="modal-casas" class="modal" hidden>
     <div class="folha">
-      <div class="folha-cab"><div><small>Escolha a casa</small><b>Minhas casas</b></div><button type="button" class="fechar" data-fechar-casas>✕</button></div>
+      <div class="folha-cab"><div><small>Escolha a casa</small><b>Minhas casas</b></div><button type="button" class="fechar" data-fechar-casas aria-label="Fechar" data-ic="fechar"></button></div>
       <div id="lista-casas" class="lista-casas"></div>
     </div>
   </div>
@@ -219,7 +219,7 @@
     <form class="folha" id="form-contato">
       <div class="folha-cab">
         <div><small>Registrar contato</small><b id="mc-nome">—</b></div>
-        <button type="button" class="fechar" data-fechar>✕</button>
+        <button type="button" class="fechar" data-fechar aria-label="Fechar" data-ic="fechar"></button>
       </div>
       <div class="pergunta"><span>Falou hoje?</span><div class="sn" data-campo="falou"><button type="button" data-v="sim">Sim</button><button type="button" data-v="nao">Não</button></div></div>
       <div class="pergunta"><span>Respondeu?</span><div class="sn" data-campo="respondeu"><button type="button" data-v="sim">Sim</button><button type="button" data-v="nao">Não</button></div></div>

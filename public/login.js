@@ -78,6 +78,7 @@ addEventListener("tandera:olho", (e) => {
 document.getElementById("ver-senha").onclick = () => {
   const mostrar = senha.type === "password";
   senha.type = mostrar ? "text" : "password";
+  document.getElementById("ver-senha").classList.toggle("on", mostrar);
   piscar();
 };
 

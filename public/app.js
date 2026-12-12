@@ -3,7 +3,7 @@ import { I, pintarIcones } from "./icones.js";
 pintarIcones();
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const brl = (v) => v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: v >= 1000 ? 0 : 2 });
+const brl = (v) => v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 });
 const hora = (iso) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const diaHora = (iso) => {
   const d = new Date(iso), hoje = new Date();
@@ -93,7 +93,7 @@ function renderCarteira() {
   const lista = dados.carteira.map((j) => ({ j, x: jogadorVivo(j) }));
   // resumo
   $("#k-online").textContent = lista.filter((o) => o.x.online).length;
-  $("#k-dep").textContent = brl(lista.reduce((s, o) => s + o.x.depHoje, 0));
+  $("#k-dep").textContent = curtoBRL(lista.reduce((s, o) => s + o.x.depHoje, 0));
   $("#k-pend").textContent = lista.reduce((s, o) => s + o.x.pend.length, 0);
   $("#k-mesa").textContent = lista.filter((o) => o.x.naMesa).length;
   renderAprovacoes(lista);
@@ -115,7 +115,7 @@ function renderCarteira() {
     : `<div class="vazio"><img src="/icon.svg" alt="">Ninguém neste filtro agora.</div>`);
 }
 
-// 🚨 faixa fixa com saques que precisam de aprovação (some ao tocar em "Vi")
+// 🚨 faixa fixa com saques que precisam de aprovação (some ao tocar em "Ok, vi")
 let aprovAberta = false;
 function renderAprovacoes(lista) {
   const vistos = new Set(JSON.parse(localStorage.getItem("tandera-aprov-vistos") || "[]"));
@@ -134,7 +134,7 @@ function renderAprovacoes(lista) {
     ${visiveis.map(({ j, p }) => `<div class="aprov-item">
       <div><b>${esc(j.nome.split(" ")[0])} · ${brl(p.valor)}</b>
       <small>${p.motivo ? esc(p.motivo) : "Acima do limite da casa"}${p.data ? " · " + ha(p.data) : ""} · #${j.rank}</small></div>
-      <button data-visto="${esc(p.id)}">Vi</button></div>`).join("")}`;
+      <button data-visto="${esc(p.id)}">Ok, vi</button></div>`).join("")}`;
   el.classList.toggle("aberta", aprovAberta);
   el.querySelector("[data-abrir-aprov]").onclick = () => { aprovAberta = !aprovAberta; renderAprovacoes(lista); };
   el.querySelectorAll("[data-visto]").forEach((b) => (b.onclick = () => {
@@ -158,6 +158,17 @@ function linkWhats(j) {
 
 const iniciais = (n) => n.split(" ").filter(Boolean).filter((_, i, a) => i === 0 || i === a.length - 1).map((p) => p[0]).join("").toUpperCase();
 const curtoBRL = (v) => v >= 1000 ? `R$ ${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : brl(v);
+
+// mostra só os números que existem (sem caixas com "—")
+function statsHTML(x, v) {
+  const cel = [];
+  if (x.ultDep?.valor != null || x.ultDep?.data) cel.push(x.ultDep?.valor != null
+    ? `<div><span>${I.deposito}Depósito</span><b>${brl(x.ultDep.valor)}</b><em>${x.ultDep.data ? diaHora(x.ultDep.data) : "&nbsp;"}</em></div>`
+    : `<div><span>${I.deposito}Depósito</span><b>${diaHora(x.ultDep.data)}</b><em>último registrado</em></div>`);
+  if (x.ultSaq) cel.push(`<div><span>${I.saque}Saque</span><b>${brl(x.ultSaq.valor)}</b><em>${x.ultSaq.data ? diaHora(x.ultSaq.data) : "&nbsp;"}</em></div>`);
+  if (x.online && v?.saldo != null) cel.push(`<div><span>${I.carteiraDin}Saldo</span><b>${brl(v.saldo)}</b><em>agora</em></div>`);
+  return cel.length ? `<div class="stats">${cel.join("")}</div>` : "";
+}
 
 function card({ j, x }) {
   const v = x.v;
@@ -187,7 +198,7 @@ function card({ j, x }) {
       <small>Confira no painel do Quantum Core antes de oferecer bônus.</small>
     </details>`);
   }
-  if (x.naMesa) alertas.push(`<div class="alerta-card mesa">${I.mesa}<span><b>Na mesa</b> · ${esc(v.jogoAtual)}</span></div>`);
+  if (x.naMesa) alertas.push(`<div class="alerta-card mesa">${I.mesa}<span><b>Na Crystal</b> · ${esc(v.jogoAtual)}</span></div>`);
 
   const tags = [`<span class="tag">${I.lembrete}Chamar às ${j.mandar}</span>`];
   if (x.fichas[0]) tags.push(`<span class="tag ouro">${I.fichas}${esc(x.fichas[0].nome)}${x.fichas[0].valor ? " " + brl(x.fichas[0].valor) : ""}${x.fichas[0].data ? " · " + diaHora(x.fichas[0].data) : ""}</span>`);
@@ -202,11 +213,7 @@ function card({ j, x }) {
       <div class="total"><b>${curtoBRL(j.base.depositado)}</b><small>depositado</small></div>
     </div>
     ${alertas.join("")}
-    <div class="stats">
-      <div><span>${I.deposito}Depósito</span><b>${x.ultDep?.valor != null ? brl(x.ultDep.valor) : "—"}</b><em>${x.ultDep?.data ? diaHora(x.ultDep.data) : "&nbsp;"}</em></div>
-      <div><span>${I.saque}Saque</span><b>${x.ultSaq ? brl(x.ultSaq.valor) : "—"}</b><em>${x.ultSaq?.data ? diaHora(x.ultSaq.data) : "&nbsp;"}</em></div>
-      <div><span>${I.carteiraDin}Saldo</span><b>${x.online && v?.saldo != null ? brl(v.saldo) : "—"}</b><em>${x.online ? "agora" : "quando online"}</em></div>
-    </div>
+    ${statsHTML(x, v)}
     <div class="tags">${tags.join("")}</div>
     ${chipContato(dados.contatosHoje?.[j.id])}
     <div class="acoes">
@@ -331,7 +338,7 @@ async function statusPush() {
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
   const on = !!sub && Notification.permission === "granted";
-  el.textContent = on ? "✅ Ativado neste aparelho." : Notification.permission === "denied" ? "🚫 Bloqueado nas configurações do navegador." : "Ainda não ativado neste aparelho.";
+  el.textContent = on ? "Ativado neste aparelho." : Notification.permission === "denied" ? "Bloqueado nas configurações do navegador." : "Ainda não ativado neste aparelho.";
   $("#btn-sino").classList.toggle("on", on);
   return on;
 }
@@ -345,14 +352,14 @@ async function ativarPush() {
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ParaUint8(vapid) });
     await api("inscrever", { method: "POST", body: JSON.stringify({ sub, prefs: prefs() }) });
-    toast("🔔 Notificações ativadas!");
+    toast("Notificações ativadas");
     statusPush();
   } catch (e) { toast("Erro: " + e.message); }
 }
 $("#btn-ativar").onclick = ativarPush;
 $("#btn-sino").onclick = async () => { (await statusPush()) ? abrirAba("ajustes") : ativarPush(); };
 $("#btn-teste").onclick = async () => {
-  try { const r = await api("teste", { method: "POST" }); toast(r.enviados ? "Teste enviado 📲" : "Nenhum aparelho ativado ainda"); }
+  try { const r = await api("teste", { method: "POST" }); toast(r.enviados ? "Teste enviado" : "Nenhum aparelho ativado ainda"); }
   catch (e) { toast(e.message); }
 };
 $("#btn-varrer").onclick = async () => {
@@ -424,7 +431,7 @@ $("#btn-add").onclick = async () => {
   } catch (e) { toast(e.message); }
 };
 $("#btn-salvar-cart").onclick = async () => {
-  try { await api("carteira", { method: "PUT", body: JSON.stringify(rascunho) }); toast("Carteira salva ✅"); await carregar(); abrirEditor(); }
+  try { await api("carteira", { method: "PUT", body: JSON.stringify(rascunho) }); toast("Carteira salva"); await carregar(); abrirEditor(); }
   catch (e) { toast(e.message); }
 };
 
@@ -492,7 +499,7 @@ $("#form-contato").addEventListener("submit", async (e) => {
       valorDeposito: $("#mc-vdep").value, valorSaque: $("#mc-vsaq").value, obs: $("#mc-obs").value,
     }) });
     $("#modal-contato").hidden = true;
-    toast(`Contato com ${j.nome.split(" ")[0]} salvo ✅`);
+    toast(`Contato com ${j.nome.split(" ")[0]} salvo`);
     await carregar();
   } catch (err) { toast(err.message); }
 });
@@ -576,13 +583,13 @@ async function trocarCasa(slug) {
   casaAtual = slug; dados = null;
   aplicarCasa();
   $("#modal-casas").hidden = true;
-  $("#lista").innerHTML = `<div class="vazio">Carregando ${esc(casaInfo().nome)}…</div>`;
+  $("#lista").innerHTML = `<div class="skel-wrap skel-cards"><i class="skel skel-card"></i><i class="skel skel-card"></i><i class="skel skel-card"></i></div>`;
   await carregar();
   if (abaAtual === "casas") abrirAba("carteira");
   else if (abaAtual === "financeiro") carregarFinanceiro();
   else if (abaAtual === "contatos") carregarContatos();
   else if (abaAtual === "ajustes") abrirEditor();
-  toast(`${casaInfo().nome} ✓`);
+  toast(`Mostrando ${casaInfo().nome}`);
 }
 
 // seletor de casa (folha)
@@ -627,7 +634,7 @@ function renderCasas() {
         <div class="ph-item ph-destaque ${res >= 0 ? "pos" : "neg"}">
           <span>Resultado líquido</span><b>${brl(res)}</b><em>GGR ${brl(soma("ggr"))}</em>
         </div>
-        <div class="ph-item"><span>${I.deposito}Depósitos</span><b class="verde">${brl(dep)}</b><em>${ativas.filter((c) => c.hoje?.depositos).length} casas com depósito</em></div>
+        <div class="ph-item"><span>${I.deposito}Depósitos</span><b>${brl(dep)}</b><em>${ativas.filter((c) => c.hoje?.depositos).length} casas com depósito</em></div>
         <div class="ph-item"><span>${I.saque}Saques pagos</span><b>${brl(soma("saques"))}</b><em>${somaC("pendentes")} pendentes na carteira</em></div>
         <div class="ph-item"><span>${I.online}Carteira online</span><b>${somaC("online")}</b><em>${somaC("naMesa")} na Crystal · ${somaC("carteira")} acompanhados</em></div>
       </div>
@@ -649,9 +656,9 @@ function renderCasas() {
         return `<button class="tc-linha tc-casa ${c.semAcesso ? "sem" : ""} ${c.slug === casaAtual ? "atual" : ""}" data-casa="${c.slug}" style="--c:${c.cor}">
           <span class="tc-nome">
             <span class="tc-logo">${logoHTML(c)}</span>
-            <span class="tc-dom"><i class="tc-dot ${c.semAcesso ? "" : "on"}"></i>${esc(c.dominio)}</span>
+            <span class="tc-dom" title="${esc(c.dominio)}"><i class="tc-dot ${c.semAcesso ? "" : "on"}"></i>${esc(c.logo ? c.nome : c.dominio)}</span>
           </span>
-          <span class="tc-dep" data-r="Depósitos">${cel(h.depositos, "verde")}<i class="tc-barra"><i style="width:${((h.depositos || 0) / maxDep) * 100}%"></i></i><em>${part}% do total</em></span>
+          <span class="tc-dep" data-r="Depósitos">${cel(h.depositos)}<i class="tc-barra" title="${part}% dos depósitos de hoje"><i style="width:${((h.depositos || 0) / maxDep) * 100}%"></i></i></span>
           <span data-r="Saques">${cel(h.saques)}</span>
           <span data-r="GGR">${cel(h.ggr, (h.ggr || 0) < 0 ? "neg" : "")}</span>
           <span data-r="Resultado">${cel(h.resultado, (h.resultado || 0) >= 0 ? "pos" : "neg")}</span>
@@ -721,7 +728,7 @@ $("#fin-de").onchange = $("#fin-ate").onchange = () => carregarFinanceiro();
 
 async function carregarFinanceiro() {
   const [de, ate] = intervalo(periodo);
-  $("#fin").innerHTML = `<div class="vazio">Carregando o financeiro da ${esc(casaInfo().nome)}…</div>`;
+  $("#fin").innerHTML = `<div class="skel-wrap skel-grade"><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i></div>`;
   try { renderFin(await api(`financeiro?de=${de}&ate=${ate}`), de, ate); }
   catch (e) { $("#fin").innerHTML = `<div class="vazio">${esc(e.message)}</div>`; }
 }
@@ -772,8 +779,8 @@ function renderFin(r, de, ate) {
   $("#fin").innerHTML = `
     <p class="fin-periodo">${esc(casaInfo().nome)} · ${periodoTxt}${f.medidoAte ? ` · atualizado ${hora(f.medidoAte)}` : ""}</p>
     <div class="fin-grade">
-      ${card("deposito", "Depósitos", f.depositos, { classe: "verde", sub: f.depositos ? `${qtd(f.depositos.quantidade)} depósitos ` : "" })}
-      ${card("saque", "Saques", f.saques, { classe: "alerta", inverso: true, sub: f.saques ? `${qtd(f.saques.quantidade)} saques ` : "" })}
+      ${card("deposito", "Depósitos", f.depositos, { sub: f.depositos ? `${qtd(f.depositos.quantidade)} depósitos ` : "" })}
+      ${card("saque", "Saques", f.saques, { inverso: true, sub: f.saques ? `${qtd(f.saques.quantidade)} saques ` : "" })}
       ${card("carteiraDin", "Líquido de caixa", f.liquidoDeCaixa, { classe: (f.liquidoDeCaixa?.valor || 0) >= 0 ? "verde" : "neg" })}
       ${card("mesa", "GGR", f.ggr?.total)}
       ${card("resumo", "NGR", f.ngr)}
