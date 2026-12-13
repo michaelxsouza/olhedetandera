@@ -826,3 +826,5 @@ i.l { background: #93c5fd; height: 3px !important; border-radius: 2px; }
 .ev:not(.importante) { opacity: .88; }
 .ev.importante { border-color: rgba(255,69,58,.3); }
 .ev.importante b { color: var(--texto); }
+
+.tc-nota { text-align: center; max-width: 720px; margin: 14px auto 0; line-height: 1.5; }

@@ -734,7 +734,11 @@ async function carregarCasas() {
     const r = await api("casas?fin=1");
     casasInfo = r.casas; aplicarCasa(); renderCasas(); renderPrefsCasas();
   } catch (e) { toast(e.message); }
+  // enquanto a tela de casas estiver aberta, atualiza sozinha a cada minuto
+  clearTimeout(carregarCasas.t);
+  carregarCasas.t = setTimeout(() => { if (abaAtual === "casas" && !document.hidden) carregarCasas(); else carregarCasas.t = null; }, 60e3);
 }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && abaAtual === "casas") carregarCasas(); });
 function renderCasas() {
   const ativas = casasInfo.filter((c) => !c.semAcesso);
   const soma = (k) => ativas.reduce((s, c) => s + (c.hoje?.[k] || 0), 0);
@@ -743,16 +747,18 @@ function renderCasas() {
   const hojeTxt = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
   const hojeCap = hojeTxt.charAt(0).toUpperCase() + hojeTxt.slice(1);
   const aprovar = somaC("aprovar");
+  const medicoes = ativas.map((c) => c.hoje?.medidoAte).filter(Boolean).sort();
+  const medidoTxt = medicoes.length ? `atualizado às ${hora(medicoes[0])}` : "";
 
   $("#total-casas").innerHTML = `
     <section class="painel-hoje">
       <div class="ph-cab">
-        <div><small>${hojeCap}</small><h2>Resumo de hoje</h2></div>
+        <div><small>${hojeCap}${medidoTxt ? ` · ${medidoTxt}` : ""}</small><h2>Resumo de hoje</h2></div>
         <span class="pill ${ativas.length === casasInfo.length ? "ok" : "sem"}">${ativas.length === casasInfo.length ? "<i></i>" : ""}${ativas.length} de ${casasInfo.length} casas conectadas</span>
       </div>
       <div class="ph-grid">
         <div class="ph-item ph-destaque ${res >= 0 ? "pos" : "neg"}">
-          <span>Resultado líquido</span><b>${brl(res)}</b><em>GGR ${brl(soma("ggr"))}</em>
+          <span>Resultado líquido</span><b>${brl(res)}</b><em>Lucro bruto (GGR) ${brl(soma("ggr"))}</em>
         </div>
         <div class="ph-item"><span>${I.deposito}Depósitos</span><b>${brl(dep)}</b><em>${ativas.filter((c) => c.hoje?.depositos).length} casas com depósito</em></div>
         <div class="ph-item"><span>${I.saque}Saques pagos</span><b>${brl(soma("saques"))}</b><em>${somaC("pendentes")} pendentes na carteira</em></div>
@@ -768,7 +774,7 @@ function renderCasas() {
     <div class="tab-cab"><h3>Casas</h3><small>ordenadas pelos depósitos de hoje · toque para abrir</small></div>
     <div class="tabela-casas">
       <div class="tc-linha tc-titulos">
-        <span>Casa</span><span>Depósitos</span><span>Saques</span><span>GGR</span><span>Resultado</span><span>Carteira</span><span></span>
+        <span>Casa</span><span>Depósitos</span><span>Saques</span><span title="Lucro bruto (GGR) do Quantum: cassino + esportes, com apostas de bônus">Lucro bruto (GGR)</span><span title="Resultado líquido: GGR − bônus − afiliados − taxa de 16% dos provedores">Resultado líquido</span><span>Carteira</span><span></span>
       </div>
       ${ordem.map((c) => {
         const h = c.hoje || {};
@@ -780,8 +786,8 @@ function renderCasas() {
           </span>
           <span class="tc-dep" data-r="Depósitos">${cel(h.depositos)}<i class="tc-barra" title="${part}% dos depósitos de hoje"><i style="width:${((h.depositos || 0) / maxDep) * 100}%"></i></i></span>
           <span data-r="Saques">${cel(h.saques)}</span>
-          <span data-r="GGR">${cel(h.ggr, (h.ggr || 0) < 0 ? "neg" : "")}</span>
-          <span data-r="Resultado">${cel(h.resultado, (h.resultado || 0) >= 0 ? "pos" : "neg")}</span>
+          <span data-r="Lucro bruto (GGR)">${cel(h.ggr, (h.ggr || 0) < 0 ? "neg" : "")}</span>
+          <span data-r="Resultado líquido">${cel(h.resultado, (h.resultado || 0) >= 0 ? "pos" : "neg")}</span>
           <span class="tc-cart" data-r="Carteira">
             <em class="${c.online ? "on" : ""}">${I.online}${c.online}</em>
             ${c.pendentes ? `<em class="amb">${I.pendente}${c.pendentes}</em>` : ""}
@@ -793,6 +799,7 @@ function renderCasas() {
         </button>`;
       }).join("")}
     </div>
+    <p class="fin-nota tc-nota">Valores do Quantum Core${medidoTxt ? `, ${medidoTxt}` : ""}. O <b>lucro bruto (GGR)</b> é o mesmo número da Visão geral do Quantum e muda a cada aposta; compare no mesmo horário. O <b>resultado líquido</b> já desconta bônus, afiliados e a taxa de 16% dos provedores.</p>
     <p class="tc-legenda"><span>${I.online} online</span><span>${I.pendente} saques pendentes</span><span>${I.aprovacao} precisam de aprovação</span><span>${I.parado} parados +2h</span><span>${I.mesa} na Crystal</span></p>`;
   $$("[data-casa]").forEach((b) => (b.onclick = async () => { await trocarCasa(b.dataset.casa); abrirAba("carteira"); }));
 }
@@ -899,7 +906,7 @@ function renderFin(r, de, ate) {
       ${card("deposito", "Depósitos", f.depositos, { sub: f.depositos ? `${qtd(f.depositos.quantidade)} depósitos ` : "" })}
       ${card("saque", "Saques", f.saques, { inverso: true, sub: f.saques ? `${qtd(f.saques.quantidade)} saques ` : "" })}
       ${card("carteiraDin", "Líquido de caixa", f.liquidoDeCaixa, { classe: (f.liquidoDeCaixa?.valor || 0) >= 0 ? "verde" : "neg" })}
-      ${card("mesa", "GGR", f.ggr?.total)}
+      ${card("mesa", "Lucro bruto (GGR)", f.ggr?.total)}
       ${card("resumo", "NGR", f.ngr)}
       ${card("financeiro", "Resultado líquido", f.resultadoLiquido, { classe: (f.resultadoLiquido?.valor || 0) >= 0 ? "destaque" : "neg" })}
     </div>

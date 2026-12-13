@@ -21,7 +21,7 @@ function autorizado(req) {
 const ehHojeBR = (iso) => iso && diaBR(new Date(iso).getTime()) === diaBR();
 
 // financeiro com cache curto (não martela o Quantum Core)
-async function financeiroCache(casa, de, ate, idadeMax = 180e3) {
+async function financeiroCache(casa, de, ate, idadeMax = 60e3) {
   const k = `fin:${casa}:${de}:${ate}`;
   const c = await loja().get(k, { type: "json" }).catch(() => null);
   if (c && Date.now() - c.em < idadeMax) return c.dados;
@@ -62,10 +62,11 @@ export default async (req) => {
         };
         if (comFin && !base.semAcesso) {
           try {
-            const f = (await financeiroCache(c.slug, hoje, hoje, 300e3)).fechamento;
+            const f = (await financeiroCache(c.slug, hoje, hoje, 60e3)).fechamento;
             base.hoje = f ? {
               depositos: f.depositos?.valor ?? 0, saques: f.saques?.valor ?? 0, ggr: f.ggr?.total?.valor ?? 0,
               liquido: f.liquidoDeCaixa?.valor ?? 0, cadastros: f.cadastros?.valor ?? 0, resultado: f.resultadoLiquido?.valor ?? 0,
+              medidoAte: f.medidoAte || null,
             } : null;
           } catch (e) { base.finErro = String(e.message || e); if (semAcesso(base.finErro)) base.semAcesso = true; }
         }
