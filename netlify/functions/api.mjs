@@ -6,6 +6,7 @@ import { rodarVigia } from "./_lib/vigia-core.mjs";
 import { listarFerramentas } from "./_lib/qc.mjs";
 import { chamarLivre, ctxDa, gerarTop20, financeiro } from "./_lib/fonte-qc.mjs";
 import { CASAS, CASA_PADRAO, casaDe, tokenDa, lerJSON, semAcesso } from "./_lib/casas.mjs";
+import { CASAS_CREDITO, lerCreditos, VALOR_CREDITO, DIAS_CICLO } from "./_lib/creditos.mjs";
 
 const loja = () => getStore({ name: "olho", consistency: "strong" });
 const json = (d, status = 200) => new Response(JSON.stringify(d), {
@@ -76,6 +77,19 @@ export default async (req) => {
         return base;
       }));
       return json({ casas: lista, hoje, padrao: CASA_PADRAO });
+    }
+
+    // ---------- créditos de R$ 320 (acompanhamento de 7 dias) ----------
+    if (rota === "creditos" && req.method === "GET") {
+      const casas = await Promise.all(CASAS_CREDITO.map(async (slug) => {
+        const c = casaDe(slug), est = await lerCreditos(slug), carteira = await lerCarteira(slug);
+        const jogadores = carteira.map((j) => {
+          const r = est.jogadores?.[j.uuid] || {};
+          return { uuid: j.uuid, nome: j.nome, visitadoEm: r.visitadoEm || null, ciclo: r.ciclo || null, anteriores: (r.anteriores || []).length };
+        });
+        return { slug, nome: c.nome, cor: c.cor, logo: c.logo, carteira: carteira.length, rodadaEm: est.rodadaEm || null, erros: est.erros || [], jogadores };
+      }));
+      return json({ valor: VALOR_CREDITO, dias: DIAS_CICLO, agora: new Date().toISOString(), casas });
     }
 
     // ---------- financeiro de uma casa ----------

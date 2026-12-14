@@ -380,7 +380,7 @@ function marcarLinhaVista() {
 }
 
 // ---------- abas e filtros ----------
-const TITULOS = { casas: "Minhas casas", carteira: "Carteira", linha: "Ao vivo", financeiro: "Financeiro", contatos: "Contatos", ajustes: "Ajustes" };
+const TITULOS = { casas: "Minhas casas", carteira: "Carteira", linha: "Ao vivo", financeiro: "Financeiro", creditos: "Créditos R$ 320", contatos: "Contatos", ajustes: "Ajustes" };
 function abrirAba(nome) {
   $("#titulo-aba").textContent = TITULOS[nome] || "Tandera";
   $("#app").classList.toggle("em-casas", nome === "casas");
@@ -393,6 +393,7 @@ function abrirAba(nome) {
   if (nome === "casas") carregarCasas();
   if (nome === "financeiro") carregarFinanceiro();
   abaAtual = nome;
+  if (nome === "creditos") carregarCreditos();
 }
 $$(".abas button").forEach((b) => (b.onclick = () => abrirAba(b.dataset.aba)));
 $$(".filtros button").forEach((b) => (b.onclick = () => {
@@ -698,14 +699,14 @@ async function carregarListaCasas() {
   try { casasInfo = (await api("casas")).casas; aplicarCasa(); renderPrefsCasas(); } catch {}
 }
 
-async function trocarCasa(slug) {
-  if (slug === casaAtual) { $("#modal-casas").hidden = true; return; }
+async function trocarCasa(slug, destino = "carteira") {
+  if (slug === casaAtual) { $("#modal-casas").hidden = true; if (abaAtual === "casas") abrirAba(destino); return; }
   casaAtual = slug; dados = null;
   aplicarCasa();
   $("#modal-casas").hidden = true;
   $("#lista").innerHTML = `<div class="skel-wrap skel-cards"><i class="skel skel-card"></i><i class="skel skel-card"></i><i class="skel skel-card"></i></div>`;
   await carregar();
-  if (abaAtual === "casas") abrirAba("carteira");
+  if (abaAtual === "casas") abrirAba(destino);
   else if (abaAtual === "financeiro") carregarFinanceiro();
   else if (abaAtual === "contatos") carregarContatos();
   else if (abaAtual === "ajustes") abrirEditor();
@@ -804,7 +805,13 @@ function renderCasas() {
     </div>
     <p class="fin-nota tc-nota">Valores do Quantum Core${medidoTxt ? `, ${medidoTxt}` : ""}. O <b>lucro bruto (GGR)</b> é o mesmo número da Visão geral do Quantum e muda a cada aposta; compare no mesmo horário. As setas comparam com ontem até o mesmo horário. O <b>resultado líquido</b> já desconta bônus, afiliados e a taxa de 16% dos provedores.</p>
     <p class="tc-legenda"><span>${I.online} online</span><span>${I.pendente} saques pendentes</span><span>${I.aprovacao} precisam de aprovação</span><span>${I.parado} parados +2h</span><span>${I.mesa} na Crystal</span></p>`;
-  $$("[data-casa]").forEach((b) => (b.onclick = async () => { await trocarCasa(b.dataset.casa); abrirAba("carteira"); }));
+  $$("[data-casa]").forEach((b) => (b.onclick = async () => {
+    // tocar na casa abre tudo dela: financeiro de hoje + resumo da carteira
+    periodo = "hoje";
+    $$("#periodos button").forEach((x) => x.classList.toggle("ativo", x.dataset.p === "hoje"));
+    $("#fin-datas").hidden = true;
+    await trocarCasa(b.dataset.casa, "financeiro");
+  }));
 }
 
 // ---------- avisos por casa (Ajustes) ----------
@@ -863,6 +870,63 @@ async function carregarFinanceiro() {
   catch (e) { $("#fin").innerHTML = `<div class="vazio">${esc(e.message)}</div>`; }
 }
 
+// faixa com a carteira da casa no topo do Financeiro (online, saques, aprovação...)
+function resumoCarteiraFin() {
+  const c = casaInfo();
+  if (c.carteira == null) return "";
+  const itens = [
+    `<em class="${c.online ? "on" : ""}">${I.online}${c.online} online</em>`,
+    c.naMesa ? `<em class="ouro">${I.mesa}${c.naMesa} na Crystal</em>` : "",
+    c.pendentes ? `<em class="amb">${I.pendente}${c.pendentes} saque${c.pendentes > 1 ? "s" : ""} pendente${c.pendentes > 1 ? "s" : ""}</em>` : "",
+    c.aprovar ? `<em class="red">${I.aprovacao}${c.aprovar} para aprovar</em>` : "",
+    c.parados ? `<em class="red">${I.parado}${c.parados} parado${c.parados > 1 ? "s" : ""} +2h</em>` : "",
+    c.depositadoCarteiraHoje ? `<em>${I.deposito}${brl(c.depositadoCarteiraHoje)} da carteira hoje</em>` : "",
+  ].filter(Boolean).join("");
+  return `<div class="fin-carteira tc-cart"><span class="fc-tit">Carteira · ${c.carteira} acompanhados</span>${itens}<button class="fc-ir" data-ir-carteira>Ver carteira ${I.seta}</button></div>`;
+}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-ir-carteira]")) abrirAba("carteira"); });
+
+// ---------- Regra: como cada número da casa é calculado (com a conta conferida) ----------
+const brl2 = (v) => v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const confere = (a, b) => Math.abs((a ?? 0) - (b ?? 0)) < 0.02
+  ? `<span class="rg-ok">${I.ok || "✓"} confere</span>`
+  : `<span class="rg-dif">diferença de ${brl2(Math.abs(a - b))}</span>`;
+function regraFin(f, de, ate) {
+  if (!f || !f.ggr) return "";
+  const v = (x) => (x && typeof x === "object" ? x.valor : x) ?? 0;
+  const dia = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  const ate_h = ate < isoBR() ? "23:59" : f.medidoAte ? hora(f.medidoAte) : "agora";
+  const periodo = `${dia(de)} 00:00 → ${dia(ate)} ${ate_h}, horário de Brasília.`;
+  const comp = f.comparadoCom?.to
+    ? `As setas comparam com o mesmo período anterior até ${new Date(f.comparadoCom.to).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" })} ${hora(f.comparadoCom.to)}, para comparar dias no mesmo ponto.`
+    : "";
+  const dep = v(f.depositos), saq = v(f.saques), caixa = v(f.liquidoDeCaixa);
+  const ggr = v(f.ggr.total), cas = v(f.ggr.cassino), esp = v(f.ggr.esportes);
+  const bon = v(f.custoDeBonus), ngr = v(f.ngr), afi = v(f.afiliados), res = v(f.resultadoLiquido);
+  const m = String(f.resultadoLiquido?.conta || "").match(/R\$\s*([\d.]+,\d{2})\)/);
+  const taxa = m ? Number(m[1].replace(/\./g, "").replace(",", ".")) : +(ngr - afi - res).toFixed(2);
+  const linhas = [
+    ["Período", periodo + (comp ? " " + comp : "")],
+    ["Depósitos", `Soma dos depósitos confirmados no período. A tela mostra <b>${brl2(dep)}</b> em ${qtd(f.depositos?.quantidade)} depósitos${f.depositos?.primeiroDeposito ? ` (${qtd(f.depositos.primeiroDeposito.quantidade)} primeiros depósitos · ${brl2(f.depositos.primeiroDeposito.valor)}; ${qtd(f.depositos.redeposito?.quantidade)} redepósitos · ${brl2(f.depositos.redeposito?.valor)})` : ""}.`],
+    ["Saques", `Soma dos saques pagos no período. Pedidos ainda pendentes não entram. A tela mostra <b>${brl2(saq)}</b> em ${qtd(f.saques?.quantidade)} saques.`],
+    ["Líquido de caixa", `Depósitos − saques: o dinheiro que entrou ou saiu do caixa. Conferi a conta: ${brl2(dep)} − ${brl2(saq)} = <b>${brl2(dep - saq)}</b> ${confere(dep - saq, caixa)}.`],
+    ["Lucro bruto (GGR)", `Total apostado − prêmios pagos e reembolsos, em cassino + esportes, contando apostas feitas com bônus. É o mesmo número da Visão geral do Quantum. A tela mostra <b>${brl2(ggr)}</b> (cassino ${brl2(cas)} · esportes ${brl2(esp)}). Muda a cada aposta.`],
+    ["Custo de bônus", `Bônus concedido aos jogadores no período, descontado do lucro bruto. A tela mostra <b>${brl2(bon)}</b>${f.bonus ? ` (concedido ${brl2(f.bonus.concedido)} · convertido ${brl2(f.bonus.convertido)} · expirado ${brl2(f.bonus.expirado)})` : ""}.`],
+    ["NGR", `Lucro bruto − custo de bônus. Conferi a conta: ${brl2(ggr)} − ${brl2(bon)} = <b>${brl2(ggr - bon)}</b> ${confere(ggr - bon, ngr)}.`],
+    ["Afiliados", `Comissões de afiliados e do Indique e Ganhe no período. A tela mostra <b>${brl2(afi)}</b>.`],
+    ["Taxa dos provedores", `16% do lucro bruto <b>positivo de cada provedor</b>. Provedor que deu prejuízo não abate a taxa dos outros, por isso ela pode passar de 16% do total. No período: <b>${brl2(taxa)}</b>.`],
+    ["Resultado líquido", `NGR − afiliados − taxa dos provedores: o que a casa ganhou no jogo depois de pagar tudo. Não é dinheiro em caixa. Conferi a conta: ${brl2(ngr)} − ${brl2(afi)} − ${brl2(taxa)} = <b>${brl2(ngr - afi - taxa)}</b> ${confere(ngr - afi - taxa, res)}.`],
+    ["Cadastros", `Contas criadas no período. A tela mostra <b>${qtd(v(f.cadastros))}</b>.`],
+    ["Jogadores ativos", `Jogadores com atividade no período. A tela mostra <b>${qtd(v(f.jogadoresAtivos))}</b>.`],
+    ["Conversão em FTD", `Parte dos cadastros do período que já fez o primeiro depósito. A tela mostra <b>${f.conversaoEmFtd?.valor != null ? (f.conversaoEmFtd.valor * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "—"}</b>.`],
+  ];
+  return `<details class="regra" open>
+    <summary><span>Regra</span> como cada número é calculado</summary>
+    <dl>${linhas.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join("")}</dl>
+    <p class="rg-fonte">Fonte: Quantum Core (fechamento do período). O Olho não recalcula os valores, só confere as contas.</p>
+  </details>`;
+}
+
 const antDe = (x) => (x == null ? null : typeof x.anterior === "object" && x.anterior ? x.anterior.valor : x.anterior);
 function delta(v, ant, inverso = false) {
   if (ant == null || !isFinite(ant) || ant === 0 || v == null) return "";
@@ -904,7 +968,8 @@ function renderFin(r, de, ate) {
   const pend = v.pendingWithdrawals || [];
   const jogos = v.topGames || [];
   $("#fin").innerHTML = `
-    <p class="fin-periodo">${esc(casaInfo().nome)} · ${periodoTxt}${f.medidoAte ? ` · atualizado ${hora(f.medidoAte)}` : ""}</p>
+    <p class="fin-periodo">${esc(casaInfo().nome)} · ${periodoTxt}${f.medidoAte ? ` · atualizado ${hora(f.medidoAte)}` : ""}${f.comparadoCom?.to ? ` · comparado com ${new Date(f.comparadoCom.to).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" })} até ${hora(f.comparadoCom.to)}` : ""}</p>
+    ${resumoCarteiraFin()}
     <div class="fin-grade">
       ${card("deposito", "Depósitos", f.depositos, { sub: f.depositos ? `${qtd(f.depositos.quantidade)} depósitos ` : "" })}
       ${card("saque", "Saques", f.saques, { inverso: true, sub: f.saques ? `${qtd(f.saques.quantidade)} saques ` : "" })}
@@ -920,7 +985,9 @@ function renderFin(r, de, ate) {
     ${pend.length ? `<h4 class="secao">Saques pendentes agora</h4>
       <div class="grupo-lista">${pend.map((p) => `<div class="item-lista linha-fin"><i class="bolha amb">${I.pendente}</i><div class="txt">${esc(p.player || "Jogador")}<small>${p.requestedAt ? ha(p.requestedAt) : ""}</small></div><b>${brl(p.amount)}</b></div>`).join("")}</div>` : ""}
     ${jogos.length ? `<h4 class="secao">Jogos mais apostados</h4>
-      <div class="grupo-lista">${jogos.map((g, i) => `<div class="item-lista linha-fin"><i class="bolha">${i + 1}</i><div class="txt">${esc(g.name)}<small>${esc(g.provider || "")}</small></div><b>${brl(g.wagered)}</b></div>`).join("")}</div>` : ""}`;
+      <div class="grupo-lista">${jogos.map((g, i) => `<div class="item-lista linha-fin"><i class="bolha">${i + 1}</i><div class="txt">${esc(g.name)}<small>${esc(g.provider || "")}</small></div><b>${brl(g.wagered)}</b></div>`).join("")}</div>` : ""}
+    <h4 class="secao">Regra do cálculo</h4>
+    ${regraFin(f, de, ate)}`;
   if (trend.length > 1) ligarGrafico(trend);
 }
 
@@ -1015,4 +1082,126 @@ function renderDesempenho(lista) {
       </div>`).join("")}
     </div>
     <p class="fin-nota">Conversão = jogadores contatados que depositaram até 48h depois do contato (dado do Quantum Core). "Marcado" é o valor que a atendente anotou no registro.</p>`;
+}
+
+// ================= Créditos de R$ 320 (acompanhamento de 7 dias) =================
+let creditosDados = null, crFiltro = "todas";
+async function carregarCreditos() {
+  if (!creditosDados) $("#creditos").innerHTML = `<div class="skel-wrap skel-grade"><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i><i class="skel skel-kpi"></i></div>`;
+  try { creditosDados = await api("creditos"); renderCreditos(); }
+  catch (e) { $("#creditos").innerHTML = `<div class="vazio">${esc(e.message)}</div>`; }
+  clearTimeout(carregarCreditos.t);
+  carregarCreditos.t = setTimeout(() => { if (abaAtual === "creditos" && !document.hidden) carregarCreditos(); }, 60e3);
+}
+const dataHora = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const sinal = (v) => (v > 0.004 ? "pos" : v < -0.004 ? "neg" : "");
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const vezes = (n) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "×";
+
+function renderCreditos() {
+  const d = creditosDados, agora = Date.now();
+  const casas = d.casas.filter((c) => crFiltro === "todas" || c.slug === crFiltro);
+  $("#cr-filtros").innerHTML = [["todas", "Todas as casas"], ...d.casas.map((c) => [c.slug, c.nome])]
+    .map(([k, t]) => `<button class="${crFiltro === k ? "ativo" : ""}" data-crf="${k}">${esc(t)}</button>`).join("");
+  $$("[data-crf]").forEach((b) => (b.onclick = () => { crFiltro = b.dataset.crf; renderCreditos(); }));
+
+  const todos = casas.flatMap((c) => c.jogadores.map((j) => ({ ...j, casa: c })));
+  const cred = todos.filter((j) => j.ciclo);
+  const sem = todos.filter((j) => !j.ciclo);
+  const soma = (f) => cred.reduce((s, j) => s + (f(j.ciclo) || 0), 0);
+  const creditado = soma((c) => c.creditado);
+  const depDepois = soma((c) => c.depDepois), depAntes = soma((c) => c.depAntes);
+  const saques = soma((c) => c.saques);
+  const usaram = cred.filter((j) => j.ciclo.apostas > 0 || (!j.ciclo.contagemCompleta && Math.abs(j.ciclo.resultadoSaldo || 0) > 0.004));
+  const depositaram = cred.filter((j) => j.ciclo.nDepDepois > 0);
+  const comRes = cred.filter((j) => j.ciclo.resultadoJogo != null);
+  const ganharam = comRes.filter((j) => j.ciclo.resultadoJogo > 0.004);
+  const perderam = comRes.filter((j) => j.ciclo.resultadoJogo < -0.004);
+  const resJog = comRes.reduce((s, j) => s + j.ciclo.resultadoJogo, 0);
+  const retorno = creditado ? depDepois / creditado : 0;
+  // ritmo: depósitos por dia de cada jogador depois do crédito x média por dia dos 7 dias antes (média do grupo)
+  const diasDe = (c) => Math.max(1 / 24, Math.min(d.dias, (Math.min(agora, new Date(c.fim)) - new Date(c.creditoEm)) / 864e5));
+  const ritmoDepois = cred.length ? cred.reduce((s, j) => s + (j.ciclo.depDepois || 0) / diasDe(j.ciclo), 0) / cred.length : 0;
+  const ritmoAntes = cred.length ? depAntes / d.dias / cred.length : 0;
+  const diasMedios = cred.length ? cred.reduce((s, j) => s + diasDe(j.ciclo), 0) / cred.length : 0;
+  const rodada = casas.map((c) => c.rodadaEm).filter(Boolean).sort()[0];
+  const abertos = cred.filter((j) => !j.ciclo.encerrado && new Date(j.ciclo.fim) > agora).length;
+
+  const kpi = (titulo, valor, sub = "", cls = "") => `<div class="cr-kpi ${cls}"><span>${titulo}</span><b>${valor}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
+
+  $("#creditos").innerHTML = `
+    <section class="cr-cab">
+      <div>
+        <small>${rodada ? `Atualizado às ${hora(rodada)} · atualiza sozinho a cada 3 minutos` : "Primeira leitura em andamento"}</small>
+        <h2>Crédito de ${brl2(d.valor)} · acompanhamento de ${d.dias} dias</h2>
+        <p>Jogadores da carteira do Olho que receberam o crédito: o que fizeram depois dele.</p>
+      </div>
+      <span class="pill ${abertos ? "ok" : "sem"}">${abertos ? "<i></i>" : ""}${abertos} em acompanhamento</span>
+    </section>
+
+    <div class="cr-grade">
+      ${kpi("Creditados", `${cred.length} de ${todos.length}`, `${brl2(creditado)} creditados`)}
+      ${kpi("Usaram o crédito", `${usaram.length} de ${cred.length}`, "apostaram depois de receber")}
+      ${kpi("Depositaram depois", `${depositaram.length} de ${cred.length}`, `${brl2(depDepois)} em depósitos`, depositaram.length ? "verde" : "")}
+      ${kpi("Retorno", creditado ? vezes(retorno) : "—", "depósitos depois ÷ crédito", retorno >= 1 ? "verde" : "")}
+      ${kpi("Ritmo de depósito", `${brl(ritmoDepois)}/dia`, `por jogador · antes: ${brl(ritmoAntes)}/dia ${diasMedios >= 1 ? delta(ritmoDepois, ritmoAntes) : "· compara a partir do 2º dia"}`)}
+      ${kpi("Ganharam no jogo", `${ganharam.length}`, `${perderam.length} perderam · ${cred.length - ganharam.length - perderam.length} empatados ou sem jogar`)}
+      ${kpi("Resultado dos jogadores", brl2(resJog), resJog > 0 ? "jogadores na frente (casa perdendo)" : resJog < 0 ? "jogadores atrás (casa ganhando)" : "sem resultado ainda", resJog > 0.004 ? "neg" : resJog < -0.004 ? "verde" : "")}
+      ${kpi("Saques depois", brl2(saques), plural(cred.reduce((s, j) => s + (j.ciclo.nSaques || 0), 0), "pedido válido", "pedidos válidos"))}
+    </div>
+
+    <div class="tab-cab"><h3>Jogadores creditados</h3><small>${cred.length} jogadores · ordenados pelo resultado no jogo</small></div>
+    ${cred.length ? `<div class="cr-tabela">
+      <div class="cr-linha cr-titulos"><span>Jogador</span><span>Crédito</span><span>Usou?</span><span>Resultado no jogo</span><span>Depósitos depois</span><span>Saques</span><span>Saldo agora</span></div>
+      ${cred.sort((a, b) => (b.ciclo.resultadoJogo ?? 0) - (a.ciclo.resultadoJogo ?? 0)).map((j) => linhaCredito(j, d, agora)).join("")}
+    </div>` : `<div class="vazio">Nenhum jogador da carteira com crédito de ${brl2(d.valor)} nos últimos ${d.dias} dias${rodada ? "" : " — a primeira leitura ainda está rodando, volte em alguns minutos"}.</div>`}
+
+    ${sem.length ? `<details class="cr-sem"><summary>${sem.length} da carteira sem crédito de ${brl2(d.valor)} no período</summary>
+      <p>${sem.map((j) => `<span>${esc(j.nome)} <i>${esc(j.casa.nome)}</i></span>`).join("")}</p></details>` : ""}
+
+    <h4 class="secao">Regra da análise</h4>
+    ${regraCreditos(d, { cred, todos, creditado, depDepois, retorno, usaram, depositaram, ganharam, perderam, resJog, saques })}
+    ${casas.some((c) => c.erros?.length) ? `<p class="fin-nota">Avisos da última leitura: ${casas.flatMap((c) => c.erros.map((e) => `${esc(c.nome)} — ${esc(e)}`)).join(" · ")}</p>` : ""}`;
+}
+
+function linhaCredito(j, d, agora) {
+  const c = j.ciclo;
+  const fim = new Date(c.fim), ini = new Date(c.creditoEm);
+  const dia = Math.min(d.dias, Math.floor((Math.min(agora, fim) - ini) / 864e5) + 1);
+  const aberto = !c.encerrado && fim > agora;
+  const res = c.resultadoJogo;
+  const resTxt = res == null ? "—" : res > 0.004 ? `Ganhou ${brl2(res)}` : res < -0.004 ? `Perdeu ${brl2(-res)}` : "R$ 0,00";
+  const comp = c.nDepAntes || c.depAntes ? `antes: ${brl(c.depAntes)} (${c.nDepAntes})` : "antes: nada";
+  const usou = c.apostas > 0
+    ? `<b class="pos">Sim</b><small>${plural(c.apostas, "aposta", "apostas")} · ${brl(c.apostado)}</small><small>1ª às ${hora(c.primeiraApostaEm)}</small>`
+    : `<b>Não</b><small>${c.ultimoAcesso ? `último acesso ${dataHora(c.ultimoAcesso)}` : "sem apostas depois"}</small>`;
+  return `<div class="cr-linha" style="--c:${j.casa.cor}">
+    <span class="cr-nome"><b>${esc(j.nome)}</b><small><i class="tc-dot on" style="background:${j.casa.cor}"></i>${esc(j.casa.nome)}${c.creditos > 1 ? ` · ${c.creditos} créditos` : ""}</small></span>
+    <span data-r="Crédito"><b>${dataHora(c.creditoEm)}</b><small class="${aberto ? "" : "fim"}">${aberto ? `dia ${dia} de ${d.dias}` : "encerrado"}</small></span>
+    <span data-r="Usou?">${usou}</span>
+    <span data-r="Resultado no jogo"><b class="${sinal(res) === "pos" ? "neg" : sinal(res) === "neg" ? "pos" : ""}">${resTxt}</b><small>${c.contagemCompleta ? "pelas apostas" : "pelo saldo"}</small></span>
+    <span data-r="Depósitos depois"><b class="${c.depDepois ? "pos" : ""}">${brl2(c.depDepois || 0)}</b><small>${c.nDepDepois || 0} dep. · ${comp}</small></span>
+    <span data-r="Saques"><b>${brl2(c.saques || 0)}</b><small>${c.saquesPendentes ? `${brl(c.saquesPendentes)} pendente` : plural(c.nSaques || 0, "pedido", "pedidos")}</small></span>
+    <span data-r="Saldo agora"><b>${c.saldoAtual != null ? brl2(c.saldoAtual) : "—"}</b><small>${c.saldoEm ? `às ${hora(c.saldoEm)}` : ""}</small></span>
+  </div>`;
+}
+
+function regraCreditos(d, r) {
+  const linhas = [
+    ["Ciclo", `Começa no minuto em que o crédito de ${brl2(d.valor)} entra na conta e dura ${d.dias} dias. Exemplo: crédito em 14/12 13:08 → acompanhamento até 21/12 13:08. Um segundo crédito dentro do mesmo ciclo soma no ciclo, não abre outro.`],
+    ["Grupo", `Jogadores da carteira do Olho na Jogou Ganhou, BT Games e Premia e Ganha. Quem está na carteira e não recebeu o crédito aparece no fim da lista, sem entrar nas contas.`],
+    ["Creditados", `Quantos do grupo receberam o crédito (no extrato do Quantum: "ajuste de crédito" de exatamente ${brl2(d.valor)}) e quanto isso somou. A tela mostra <b>${r.cred.length} de ${r.todos.length} · ${brl2(r.creditado)}</b>.`],
+    ["Usaram o crédito", `Creditados que fizeram pelo menos uma aposta depois de receber. A tela mostra <b>${r.usaram.length}</b>.`],
+    ["Depósitos depois", `Soma dos depósitos confirmados do grupo dentro do ciclo. A tela mostra <b>${brl2(r.depDepois)}</b>. Depositaram: <b>${r.depositaram.length} de ${r.cred.length}</b>.`],
+    ["Retorno", `Depósitos depois ÷ valor creditado. Conferi a conta: ${brl2(r.depDepois)} ÷ ${brl2(r.creditado)} = <b>${r.creditado ? vezes(r.retorno) : "—"}</b>.`],
+    ["Ritmo de depósito", `Depósitos por dia de cada jogador depois do crédito, comparado com a média por dia dos ${d.dias} dias antes do crédito. Serve para comparar de forma justa enquanto o ciclo ainda não fechou.`],
+    ["Resultado no jogo", `Quanto o jogador ganhou ou perdeu jogando depois do crédito: prêmios − valor apostado. Positivo = o jogador ganhou (a casa perdeu). Quando o Olho não consegue ler todas as apostas, usa a conta do saldo: saldo agora − saldo logo após o crédito − depósitos depois + saques depois. Nos testes as duas contas deram o mesmo valor. Soma do grupo: <b>${brl2(r.resJog)}</b> (${r.ganharam.length} ganharam, ${r.perderam.length} perderam).`],
+    ["Saques", `Saques pedidos depois do crédito, pagos ou pendentes. Recusados, cancelados e expirados não entram. A tela mostra <b>${brl2(r.saques)}</b>.`],
+    ["Eventos que contam", `Crédito de ${brl2(d.valor)}, apostas e prêmios do cassino, depósito confirmado e saque pedido.`],
+  ];
+  return `<details class="regra" open>
+    <summary><span>Regra</span> análise do ciclo de ${d.dias} dias</summary>
+    <dl>${linhas.map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join("")}</dl>
+    <p class="rg-fonte">Fonte: extrato de cada jogador no Quantum Core, lido em rodízio a cada 3 minutos. Ao fim dos ${d.dias} dias os números do jogador ficam congelados.</p>
+  </details>`;
 }
