@@ -18,6 +18,7 @@ function autorizado(req) {
   return req.headers.get("x-senha") === senha;
 }
 
+const ant = (x) => { const a = x?.anterior; const v = a && typeof a === "object" ? a.valor : a; return typeof v === "number" ? v : null; };
 const ehHojeBR = (iso) => iso && diaBR(new Date(iso).getTime()) === diaBR();
 
 // financeiro com cache curto (não martela o Quantum Core)
@@ -67,6 +68,8 @@ export default async (req) => {
               depositos: f.depositos?.valor ?? 0, saques: f.saques?.valor ?? 0, ggr: f.ggr?.total?.valor ?? 0,
               liquido: f.liquidoDeCaixa?.valor ?? 0, cadastros: f.cadastros?.valor ?? 0, resultado: f.resultadoLiquido?.valor ?? 0,
               medidoAte: f.medidoAte || null,
+              // mesmo período de ontem, até o mesmo horário (vem pronto do Quantum)
+              ggrAnt: ant(f.ggr?.total), resultadoAnt: ant(f.resultadoLiquido), depositosAnt: ant(f.depositos),
             } : null;
           } catch (e) { base.finErro = String(e.message || e); if (semAcesso(base.finErro)) base.semAcesso = true; }
         }

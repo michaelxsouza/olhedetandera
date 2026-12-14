@@ -828,3 +828,6 @@ i.l { background: #93c5fd; height: 3px !important; border-radius: 2px; }
 .ev.importante b { color: var(--texto); }
 
 .tc-nota { text-align: center; max-width: 720px; margin: 14px auto 0; line-height: 1.5; }
+.tc-casa .delta { margin-top: 4px; font-size: 11px; }
+.ph-item span .delta, .ph-item em .delta { margin-left: 4px; font-size: 11px; }
+.ph-item span .delta .ic, .tc-casa .delta .ic { width: 11px; height: 11px; }

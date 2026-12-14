@@ -744,6 +744,9 @@ function renderCasas() {
   const soma = (k) => ativas.reduce((s, c) => s + (c.hoje?.[k] || 0), 0);
   const somaC = (k) => ativas.reduce((s, c) => s + (c[k] || 0), 0);
   const dep = soma("depositos"), res = soma("resultado");
+  // ontem até o mesmo horário: só soma as casas que trouxeram o valor de ontem
+  const somaAnt = (k, kAnt) => { const cs = ativas.filter((c) => c.hoje?.[kAnt] != null); return cs.length ? [cs.reduce((s, c) => s + c.hoje[k], 0), cs.reduce((s, c) => s + c.hoje[kAnt], 0)] : [null, null]; };
+  const [resH, resA] = somaAnt("resultado", "resultadoAnt"), [ggrH, ggrA] = somaAnt("ggr", "ggrAnt"), [depH, depA] = somaAnt("depositos", "depositosAnt");
   const hojeTxt = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
   const hojeCap = hojeTxt.charAt(0).toUpperCase() + hojeTxt.slice(1);
   const aprovar = somaC("aprovar");
@@ -758,9 +761,9 @@ function renderCasas() {
       </div>
       <div class="ph-grid">
         <div class="ph-item ph-destaque ${res >= 0 ? "pos" : "neg"}">
-          <span>Resultado líquido</span><b>${brl(res)}</b><em>Lucro bruto (GGR) ${brl(soma("ggr"))}</em>
+          <span>Resultado líquido ${delta(resH, resA)}</span><b>${brl(res)}</b><em>Lucro bruto (GGR) ${brl(soma("ggr"))} ${delta(ggrH, ggrA)}</em>
         </div>
-        <div class="ph-item"><span>${I.deposito}Depósitos</span><b>${brl(dep)}</b><em>${ativas.filter((c) => c.hoje?.depositos).length} casas com depósito</em></div>
+        <div class="ph-item"><span>${I.deposito}Depósitos ${delta(depH, depA)}</span><b>${brl(dep)}</b><em>${ativas.filter((c) => c.hoje?.depositos).length} casas com depósito</em></div>
         <div class="ph-item"><span>${I.saque}Saques pagos</span><b>${brl(soma("saques"))}</b><em>${somaC("pendentes")} pendentes na carteira</em></div>
         <div class="ph-item"><span>${I.online}Carteira online</span><b>${somaC("online")}</b><em>${somaC("naMesa")} na Crystal · ${somaC("carteira")} acompanhados</em></div>
       </div>
@@ -786,8 +789,8 @@ function renderCasas() {
           </span>
           <span class="tc-dep" data-r="Depósitos">${cel(h.depositos)}<i class="tc-barra" title="${part}% dos depósitos de hoje"><i style="width:${((h.depositos || 0) / maxDep) * 100}%"></i></i></span>
           <span data-r="Saques">${cel(h.saques)}</span>
-          <span data-r="Lucro bruto (GGR)">${cel(h.ggr, (h.ggr || 0) < 0 ? "neg" : "")}</span>
-          <span data-r="Resultado líquido">${cel(h.resultado, (h.resultado || 0) >= 0 ? "pos" : "neg")}</span>
+          <span data-r="Lucro bruto (GGR)">${cel(h.ggr, (h.ggr || 0) < 0 ? "neg" : "")}${delta(h.ggr, h.ggrAnt)}</span>
+          <span data-r="Resultado líquido">${cel(h.resultado, (h.resultado || 0) >= 0 ? "pos" : "neg")}${delta(h.resultado, h.resultadoAnt)}</span>
           <span class="tc-cart" data-r="Carteira">
             <em class="${c.online ? "on" : ""}">${I.online}${c.online}</em>
             ${c.pendentes ? `<em class="amb">${I.pendente}${c.pendentes}</em>` : ""}
@@ -799,7 +802,7 @@ function renderCasas() {
         </button>`;
       }).join("")}
     </div>
-    <p class="fin-nota tc-nota">Valores do Quantum Core${medidoTxt ? `, ${medidoTxt}` : ""}. O <b>lucro bruto (GGR)</b> é o mesmo número da Visão geral do Quantum e muda a cada aposta; compare no mesmo horário. O <b>resultado líquido</b> já desconta bônus, afiliados e a taxa de 16% dos provedores.</p>
+    <p class="fin-nota tc-nota">Valores do Quantum Core${medidoTxt ? `, ${medidoTxt}` : ""}. O <b>lucro bruto (GGR)</b> é o mesmo número da Visão geral do Quantum e muda a cada aposta; compare no mesmo horário. As setas comparam com ontem até o mesmo horário. O <b>resultado líquido</b> já desconta bônus, afiliados e a taxa de 16% dos provedores.</p>
     <p class="tc-legenda"><span>${I.online} online</span><span>${I.pendente} saques pendentes</span><span>${I.aprovacao} precisam de aprovação</span><span>${I.parado} parados +2h</span><span>${I.mesa} na Crystal</span></p>`;
   $$("[data-casa]").forEach((b) => (b.onclick = async () => { await trocarCasa(b.dataset.casa); abrirAba("carteira"); }));
 }
